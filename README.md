@@ -83,19 +83,18 @@ Evaluated end-to-end using the exact same prompt, Zod schema, `gemini-3.5-flash-
 
 | Suite | Deadlines Recall | Deadlines Precision | Amounts Recall | Amounts Precision | Verification Rejections |
 | --- | --- | --- | --- | --- | --- |
-| **15 Fictional Text Notices** ([`eval/dataset.json`](eval/dataset.json)) | **16/16 (100.0%)** | **19/19 (100.0%)** | **19/21 (90.5%)** | **20/21 (95.2%)** | 0/46 |
-| **5 Harder PDF/OCR Cases** ([`eval/hard-cases.json`](eval/hard-cases.json)) | **4/7 (57.1%)** | **4/4 (100.0%)** | **5/9 (55.6%)** | **5/5 (100.0%)** | 3/12 |
+| **15 Fictional Text Notices** ([`eval/dataset.json`](eval/dataset.json)) | **16/16 (100.0%)** | **17/17 (100.0%)** | **19/21 (90.5%)** | **18/18 (100.0%)** | 0/45 |
+| **5 Harder PDF/OCR Cases** ([`eval/hard-cases.json`](eval/hard-cases.json)) | **7/7 (100.0%)** | **9/9 (100.0%)** | **8/9 (88.9%)** | **10/10 (100.0%)** | 1/16 |
 
 ## Benchmark Notes
 
-### Failures
-- **`notice-06`:** the AI returned `450` without `Rs.`. The benchmark scorer counts this as a miss, although the app's verification did not reject it.
-- **`notice-14`:** missed the `100%` surcharge waiver.
-- **`hard-03-table`** (bordered fee table): missed `18.01.2027`, `25.01.2027`, `Rs. 28,500` and `Rs. 14,000`, likely because OCR struggles with grid lines.
-- **`hard-05-hindi-notice`** (`eng+hin` OCR): missed `15 जनवरी 2027`, `₹1,500` and `₹300`, likely due to OCR errors on mixed Devanagari and `₹` text.
+### Failures & Limits
+- **`notice-02` & `notice-14`:** missed percentage amounts (`1.5%` and `100%` surcharge waiver).
+- **`hard-05-hindi-notice`** (`eng+hin` OCR): missed `₹300`.
+- **Grid-line removal (`src/lib/preprocessOcr.ts`):** developed against our table test case (`hard-03-table`). It works on straight tables (and underlined text), but **not tilted ones** (tested on a -2.5° tilted phone-photo table holdout), and **can slightly damage Hindi text** (e.g., `विश्वविद्यालय` → `विश्वविधालय` on a large Hindi heading holdout).
 
 ### Passed hard cases
-Scanned PDF, 4.5° tilted photo, and two dates in one sentence.
+Scanned PDF, 4.5° tilted photo, straight bordered table, two dates in one sentence, and Hindi notice deadlines/`₹1,500`.
 
 ### Sample notice stability
 Each of the 3 samples was run 5 times, with 0 unverified items in all 15 runs (`0/6`, `0/6`, `0/6`, `0/6`, `0/7` on University Fee; `0/4`, `0/5`, `0/4`, `0/4`, `0/4` on Municipal Tax; `0/5`, `0/4`, `0/5`, `0/5`, `0/5` on Scholarship Renewal). This shows consistency with the verifier, not accuracy.

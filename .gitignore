@@ -39,6 +39,9 @@ yarn-error.log*
 # vercel
 .vercel
 
+# tesseract traineddata cache
+*.traineddata
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
