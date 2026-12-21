@@ -26,7 +26,23 @@ const MONTHS: Record<string, number> = {
   november: 11,
   dec: 12,
   december: 12,
+  जनवरी: 1,
+  फरवरी: 2,
+  मार्च: 3,
+  अप्रैल: 4,
+  मई: 5,
+  जून: 6,
+  जुलाई: 7,
+  अगस्त: 8,
+  सितंबर: 9,
+  अक्टूबर: 10,
+  नवंबर: 11,
+  दिसंबर: 12,
 };
+
+function normalizeDevanagariDigits(input: string): string {
+  return input.replace(/[०-९]/g, (d) => String("०१२३४५६७८९".indexOf(d)));
+}
 
 interface NormalizedMap {
   norm: string;
@@ -105,7 +121,8 @@ export interface ParsedDate {
  * Supports: "15th January 2027", "15 January", "January 15, 2027",
  * "15/01/2027", "15-01-2027", "2027-01-15", "31/01/27".
  */
-export function extractDateCandidates(input: string): ParsedDate[] {
+export function extractDateCandidates(rawInput: string): ParsedDate[] {
+  const input = normalizeDevanagariDigits(rawInput);
   const results: ParsedDate[] = [];
 
   // 1. ISO: YYYY-MM-DD or YYYY/MM/DD
@@ -189,7 +206,8 @@ interface ParsedAmount {
  * Extracts numeric monetary or percentage amounts from a string, ignoring
  * currency prefixes (₹, Rs., INR, $) and thousands commas.
  */
-export function extractAmountCandidates(input: string): ParsedAmount[] {
+export function extractAmountCandidates(rawInput: string): ParsedAmount[] {
+  const input = normalizeDevanagariDigits(rawInput);
   const results: ParsedAmount[] = [];
   const regex = /(?:₹|Rs\.?|INR|\$)?\s*(\d{1,3}(?:,\d{2,3})+(?:\.\d+)?|\d+(?:\.\d+)?)\s*(%)?/gi;
 
@@ -243,6 +261,48 @@ export function amountsMatchInQuote(amountStr: string, quote: string): boolean {
   );
 }
 
+/**
+ * Verifies that any dates or numbers mentioned inside an AI-written
+ * explanation (English or Hindi) actually match the source quote.
+ */
+export function explanationMatchesQuote(
+  explanation: string,
+  quote: string
+): boolean {
+  const normExp = normalizeDevanagariDigits(explanation);
+
+  const expDates = extractDateCandidates(normExp);
+  if (expDates.length > 0) {
+    const quoteDates = extractDateCandidates(quote);
+    if (quoteDates.length === 0) return false;
+    const allDatesOk = expDates.every((ed) =>
+      quoteDates.some(
+        (qd) =>
+          qd.day === ed.day &&
+          qd.month === ed.month &&
+          (ed.year === null || qd.year === null || ed.year === qd.year)
+      )
+    );
+    if (!allDatesOk) return false;
+  }
+
+  const expNums = extractAmountCandidates(stripDateSpans(normExp));
+  if (expNums.length > 0) {
+    const quoteNums = extractAmountCandidates(stripDateSpans(quote));
+    if (quoteNums.length === 0) return false;
+    const allNumsOk = expNums.every((en) =>
+      quoteNums.some(
+        (qn) =>
+          qn.isPercent === en.isPercent &&
+          Math.abs(qn.value - en.value) < 0.001
+      )
+    );
+    if (!allNumsOk) return false;
+  }
+
+  return true;
+}
+
 function collectBoxesForSpan(
   words: WordBox[],
   start: number,
@@ -291,8 +351,12 @@ export function verifyAnalysisItems(
         : !item.date || datesMatchInQuote(item.date, item.quote);
     const amountOk =
       !item.amount || amountsMatchInQuote(item.amount, item.quote);
+    const explanationOk =
+      explanationMatchesQuote(item.explanation, item.quote) &&
+      (!item.explanationHi ||
+        explanationMatchesQuote(item.explanationHi, item.quote));
 
-    const verified = quoteFound && dateOk && amountOk;
+    const verified = quoteFound && dateOk && amountOk && explanationOk;
 
     let verificationNote: string | undefined;
     if (!verified) {

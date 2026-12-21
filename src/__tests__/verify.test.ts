@@ -170,4 +170,55 @@ describe("verifyAnalysisItems", () => {
     expect(results[0].verified).toBe(false);
     expect(results[0].verificationNote).toBe("Couldn't verify, check yourself");
   });
+
+  it("checks dates and numbers inside explanation and explanationHi against quote", () => {
+    const doc = makeDoc(
+      "Tuition fee of ₹42,500 must be paid by 15th January 2027."
+    );
+    const quote = "Tuition fee of ₹42,500 must be paid by 15th January 2027.";
+
+    const mismatchedNum = verifyAnalysisItems(
+      [
+        {
+          category: "money",
+          explanation: "Pay ₹9,999 by 15th January 2027.",
+          date: "2027-01-15",
+          amount: "₹42,500",
+          quote,
+        },
+      ],
+      doc
+    );
+    expect(mismatchedNum[0].verified).toBe(false);
+
+    const mismatchedHindiDate = verifyAnalysisItems(
+      [
+        {
+          category: "deadline",
+          explanation: "Pay ₹42,500 by 15th January 2027.",
+          explanationHi: "20 जनवरी 2027 तक ₹42,500 जमा करें।",
+          date: "2027-01-15",
+          amount: "₹42,500",
+          quote,
+        },
+      ],
+      doc
+    );
+    expect(mismatchedHindiDate[0].verified).toBe(false);
+
+    const validBoth = verifyAnalysisItems(
+      [
+        {
+          category: "deadline",
+          explanation: "Pay ₹42,500 by 15th January 2027.",
+          explanationHi: "15 जनवरी 2027 तक ₹42,500 जमा करें।",
+          date: "2027-01-15",
+          amount: "₹42,500",
+          quote,
+        },
+      ],
+      doc
+    );
+    expect(validBoth[0].verified).toBe(true);
+  });
 });

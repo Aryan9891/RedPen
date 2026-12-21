@@ -131,6 +131,9 @@ function NotesList({
                 </div>
               )}
 
+              <p className="text-[11px] uppercase tracking-wide text-[var(--ink-muted)] mb-0.5">
+                AI-written note
+              </p>
               <p className="text-sm text-[var(--ink)] leading-snug">
                 {lang === "hi" && item.explanationHi
                   ? item.explanationHi
