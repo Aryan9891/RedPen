@@ -1,13 +1,45 @@
 import fs from "node:fs";
 import path from "node:path";
+import { PNG } from "pngjs";
 import { createWorker } from "tesseract.js";
 import { callGeminiAnalyze } from "../src/lib/geminiAnalyze.ts";
+import { removeGridLinesFromRgba } from "../src/lib/preprocessOcr.ts";
 import type { DocumentData } from "../src/lib/types.ts";
 import {
-  amountsMatchInQuote,
   datesMatchInQuote,
+  extractAmountCandidates,
   verifyAnalysisItems,
 } from "../src/lib/verify.ts";
+
+function numericAmountsMatch(expected: string, predicted: string): boolean {
+  const exp = extractAmountCandidates(expected);
+  const pred = extractAmountCandidates(predicted);
+  if (exp.length === 0 || pred.length === 0) return false;
+  return exp.some((e) =>
+    pred.some((p) => p.isPercent === e.isPercent && Math.abs(p.value - e.value) < 0.001)
+  );
+}
+
+function preprocessPngBufferForOcr(buf: Buffer): Buffer {
+  // Check PNG signature
+  if (
+    buf.length < 8 ||
+    buf[0] !== 0x89 ||
+    buf[1] !== 0x50 ||
+    buf[2] !== 0x4e ||
+    buf[3] !== 0x47
+  ) {
+    return buf;
+  }
+  const png = PNG.sync.read(buf);
+  const rgba = new Uint8ClampedArray(
+    png.data.buffer,
+    png.data.byteOffset,
+    png.data.byteLength
+  );
+  removeGridLinesFromRgba(rgba, png.width, png.height);
+  return PNG.sync.write(png);
+}
 
 interface EvalNotice {
   id: string;
@@ -94,9 +126,10 @@ async function extractTextRealPipeline(
     }
   }
 
-  const worker = await createWorker("eng");
+  const worker = await createWorker(["eng", "hin"]);
   try {
-    const res = await worker.recognize(fileBuffer);
+    const cleaned = preprocessPngBufferForOcr(fileBuffer);
+    const res = await worker.recognize(cleaned);
     return { text: res.data.text.trim(), mode: "tesseract-ocr" };
   } finally {
     await worker.terminate();
@@ -191,7 +224,7 @@ async function scoreCases(
 
     for (const expAmt of c.expectedAmounts) {
       expectedAmountsTotal++;
-      if (verifiedAmounts.some((va) => amountsMatchInQuote(expAmt, va))) {
+      if (verifiedAmounts.some((va) => numericAmountsMatch(expAmt, va))) {
         recalledAmounts++;
       } else {
         failures.push(
@@ -202,7 +235,7 @@ async function scoreCases(
 
     for (const predAmt of verifiedAmounts) {
       predictedAmountsTotal++;
-      if (c.expectedAmounts.some((ea) => amountsMatchInQuote(ea, predAmt))) {
+      if (c.expectedAmounts.some((ea) => numericAmountsMatch(ea, predAmt))) {
         preciseAmounts++;
       } else {
         failures.push(

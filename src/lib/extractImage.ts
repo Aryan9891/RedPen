@@ -1,6 +1,35 @@
+import { removeGridLinesFromRgba } from "./preprocessOcr";
 import type { DocumentData, PageData, WordBox } from "./types";
 
 const LOW_CONFIDENCE_THRESHOLD = 60;
+
+async function preprocessDataUrlForOcr(
+  imageUrl: string,
+  width: number,
+  height: number
+): Promise<string> {
+  if (typeof document === "undefined") return imageUrl;
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        resolve(imageUrl);
+        return;
+      }
+      ctx.drawImage(img, 0, 0, width, height);
+      const imageData = ctx.getImageData(0, 0, width, height);
+      removeGridLinesFromRgba(imageData.data, width, height);
+      ctx.putImageData(imageData, 0, 0);
+      resolve(canvas.toDataURL("image/png"));
+    };
+    img.onerror = () => resolve(imageUrl);
+    img.src = imageUrl;
+  });
+}
 
 /**
  * Runs Tesseract.js OCR on a rendered page or photo data URL and returns
@@ -16,7 +45,8 @@ export async function extractImageFromDataUrl(
   const worker = await createWorker(["eng", "hin"]);
 
   try {
-    const result = await worker.recognize(imageUrl, {}, { blocks: true });
+    const ocrInputUrl = await preprocessDataUrlForOcr(imageUrl, width, height);
+    const result = await worker.recognize(ocrInputUrl, {}, { blocks: true });
     const data = result.data;
 
     const words: WordBox[] = [];
