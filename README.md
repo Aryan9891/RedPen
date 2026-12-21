@@ -108,3 +108,4 @@ Unit tests (`npm test`): **10/10 passed** across `src/__tests__/verify.test.ts` 
 - **No file storage, no database:** PDFs and photos stay in your browser; only extracted plain text is sent to `/api/analyze` (max 25,000 characters, IP rate-limited).
 - **Clear disclosure:** The workspace banner informs users that extracted text is sent to Google Gemini and advises not uploading sensitive personal documents.
 - **Explicit uncertainty:** Unverified AI claims are never highlighted on the page or exported to `.ics`—they are labelled **"Couldn't verify, check yourself"**. Blurry/low-confidence OCR photos trigger a visible warning banner.
+- **Graceful fallback for samples only:** If live AI is unavailable, the 3 built-in samples show clearly labelled saved AI results (uploaded files never do).
