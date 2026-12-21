@@ -118,8 +118,8 @@ export function extractDateCandidates(input: string): ParsedDate[] {
     }
   }
 
-  // 2. DD/MM/YYYY or DD-MM-YYYY or DD/MM/YY (Indian & standard notice format)
-  for (const m of input.matchAll(/\b(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})\b/g)) {
+  // 2. DD/MM/YYYY, DD-MM-YYYY, DD.MM.YYYY (and 2-digit year variants)
+  for (const m of input.matchAll(/\b(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})\b/g)) {
     const day = Number(m[1]);
     const month = Number(m[2]);
     let year = Number(m[3]);
@@ -162,13 +162,10 @@ export function extractDateCandidates(input: string): ParsedDate[] {
 }
 
 /**
- * Verifies that `dateStr` refers to a date actually present inside `quote`.
+ * Verifies that `dateStr` refers to a date actually present inside `quote`
+ * by comparing parsed calendar (day, month, year) rather than substrings.
  */
 export function datesMatchInQuote(dateStr: string, quote: string): boolean {
-  const normDate = normalizeWithMap(dateStr).norm.toLowerCase();
-  const normQuote = normalizeWithMap(quote).norm.toLowerCase();
-  if (normQuote.includes(normDate)) return true;
-
   const expected = extractDateCandidates(dateStr);
   const inQuote = extractDateCandidates(quote);
   if (expected.length === 0 || inQuote.length === 0) return false;

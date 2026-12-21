@@ -67,9 +67,15 @@ describe("datesMatchInQuote", () => {
     expect(
       datesMatchInQuote("10/02/2027", "complete renewal by February 10, 2027.")
     ).toBe(true);
+    expect(
+      datesMatchInQuote("2027-01-15", "pay fee before 15.01.2027.")
+    ).toBe(true);
   });
 
-  it("rejects dates that do not appear in the quote", () => {
+  it("rejects partial substring dates and dates not in the quote", () => {
+    expect(
+      datesMatchInQuote("5 January", "must be paid on or before 15 January 2027.")
+    ).toBe(false);
     expect(
       datesMatchInQuote("2027-03-20", "must be paid on or before 15th January 2027.")
     ).toBe(false);
