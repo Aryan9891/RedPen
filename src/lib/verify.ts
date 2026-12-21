@@ -146,10 +146,10 @@ export function extractDateCandidates(rawInput: string): ParsedDate[] {
     }
   }
 
-  // 3. "15th January 2027", "15 Jan 2027", "15th January"
+  // 3. "15th January 2027", "15 Jan 2027", "15th January", "15 जनवरी"
   const monthNames = Object.keys(MONTHS).join("|");
   const dmyRegex = new RegExp(
-    `\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(${monthNames})(?:,?\\s+(\\d{4}))?\\b`,
+    `(?<![0-9A-Za-z\\u0900-\\u097F])(\\d{1,2})(?:st|nd|rd|th)?\\s+(${monthNames})(?:,?\\s+(\\d{4}))?(?![0-9A-Za-z\\u0900-\\u097F])`,
     "gi"
   );
   for (const m of input.matchAll(dmyRegex)) {
@@ -163,7 +163,7 @@ export function extractDateCandidates(rawInput: string): ParsedDate[] {
 
   // 4. "January 15, 2027" or "February 10"
   const mdyRegex = new RegExp(
-    `\\b(${monthNames})\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(\\d{4}))?\\b`,
+    `(?<![0-9A-Za-z\\u0900-\\u097F])(${monthNames})\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(\\d{4}))?(?![0-9A-Za-z\\u0900-\\u097F])`,
     "gi"
   );
   for (const m of input.matchAll(mdyRegex)) {
@@ -226,11 +226,11 @@ const DATE_PATTERNS = [
   /\b\d{4}[-/]\d{1,2}[-/]\d{1,2}\b/g,
   /\b\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}\b/g,
   new RegExp(
-    `\\b\\d{1,2}(?:st|nd|rd|th)?\\s+(?:${MONTH_NAMES_PATTERN})(?:,?\\s+\\d{4})?\\b`,
+    `(?<![0-9A-Za-z\\u0900-\\u097F])\\d{1,2}(?:st|nd|rd|th)?\\s+(?:${MONTH_NAMES_PATTERN})(?:,?\\s+\\d{4})?(?![0-9A-Za-z\\u0900-\\u097F])`,
     "gi"
   ),
   new RegExp(
-    `\\b(?:${MONTH_NAMES_PATTERN})\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?\\b`,
+    `(?<![0-9A-Za-z\\u0900-\\u097F])(?:${MONTH_NAMES_PATTERN})\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?(?![0-9A-Za-z\\u0900-\\u097F])`,
     "gi"
   ),
 ];

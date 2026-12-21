@@ -70,6 +70,9 @@ describe("datesMatchInQuote", () => {
     expect(
       datesMatchInQuote("2027-01-15", "pay fee before 15.01.2027.")
     ).toBe(true);
+    expect(
+      datesMatchInQuote("15 जनवरी तक", "15th January 2027")
+    ).toBe(true);
   });
 
   it("rejects partial substring dates and dates not in the quote", () => {
