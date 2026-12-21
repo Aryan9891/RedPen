@@ -86,12 +86,19 @@ Evaluated end-to-end using the exact same prompt, Zod schema, `gemini-3.5-flash-
 | **15 Fictional Text Notices** ([`eval/dataset.json`](eval/dataset.json)) | **16/16 (100.0%)** | **19/19 (100.0%)** | **19/21 (90.5%)** | **20/21 (95.2%)** | 0/46 |
 | **5 Harder PDF/OCR Cases** ([`eval/hard-cases.json`](eval/hard-cases.json)) | **4/7 (57.1%)** | **4/4 (100.0%)** | **5/9 (55.6%)** | **5/5 (100.0%)** | 3/12 |
 
-### Real Failures Observed
-- **15 Fictional Text Notices:** `notice-06` (AI returned bare `"450"` without `"Rs."`, rejected by strict currency-marker check) and `notice-14` (missed `"100%"` surcharge waiver).
-- **`hard-01-scanned-pdf`** (scanned PDF → OCR fallback), **`hard-02-tilted-photo`** (4.5° rotated photo), and **`hard-04-two-dates-pdf`** (two dates in one sentence): **Passed**.
-- **`hard-03-table`** (bordered fee table PNG): **Failed** — missed `18.01.2027`, `25.01.2027`, `Rs. 28,500`, and `Rs. 14,000` because `tesseract.js` struggled with grid-line table segmentation.
-- **`hard-05-hindi-notice`** (Devanagari notice PNG with `eng+hin` OCR): **Failed** — missed `15 जनवरी 2027`, `₹1,500`, and `₹300` due to mixed-script OCR errors on synthetic Devanagari + `₹` text; verification rejected ungrounded outputs so precision remained **100.0%**.
-- **Sample notice stability (15 live runs — 5 per sample):** **0 unverified items** across all 15 runs (`0/6`, `0/6`, `0/6`, `0/6`, `0/7` on University Fee; `0/4`, `0/5`, `0/4`, `0/4`, `0/4` on Municipal Tax; `0/5`, `0/4`, `0/5`, `0/5`, `0/5` on Scholarship Renewal).
+## Benchmark Notes
+
+### Failures
+- **`notice-06`:** the AI returned `450` without `Rs.`. The benchmark scorer counts this as a miss, although the app's verification did not reject it.
+- **`notice-14`:** missed the `100%` surcharge waiver.
+- **`hard-03-table`** (bordered fee table): missed `18.01.2027`, `25.01.2027`, `Rs. 28,500` and `Rs. 14,000`, likely because OCR struggles with grid lines.
+- **`hard-05-hindi-notice`** (`eng+hin` OCR): missed `15 जनवरी 2027`, `₹1,500` and `₹300`, likely due to OCR errors on mixed Devanagari and `₹` text.
+
+### Passed hard cases
+Scanned PDF, 4.5° tilted photo, and two dates in one sentence.
+
+### Sample notice stability
+Each of the 3 samples was run 5 times, with 0 unverified items in all 15 runs (`0/6`, `0/6`, `0/6`, `0/6`, `0/7` on University Fee; `0/4`, `0/5`, `0/4`, `0/4`, `0/4` on Municipal Tax; `0/5`, `0/4`, `0/5`, `0/5`, `0/5` on Scholarship Renewal). This shows consistency with the verifier, not accuracy.
 
 Unit tests (`npm test`): **10/10 passed** across `src/__tests__/verify.test.ts` (9 tests) and `src/__tests__/ics.test.ts` (1 test).
 
