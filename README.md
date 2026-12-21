@@ -1,36 +1,94 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Redpen
 
-## Getting Started
+**Mark deadlines, fees, and required actions directly on official notices—verified against the original text.**
 
-First, run the development server:
+Built for **SLAY HACKS 2026**.
+
+- **Live App:** https://redpen-slayhacks.vercel.app
+- **Repository:** https://github.com/Aryan9891/RedPen
+
+---
+
+## Why Redpen?
+
+People miss deadlines and pay avoidable penalties because official notices bury dates, fees, and required papers in dense text. Instead of a generic chat summary, **Redpen** treats the document like paper on a desk:
+
+1. **Upload a PDF or photo** (or open one of 3 sample notices—no login required).
+2. **Client-side text & position extraction** using `pdfjs-dist` (with automatic `tesseract.js` OCR fallback for scanned PDFs and photos).
+3. **Structured AI extraction** via server-side Google Gemini (`gemini-3.5-flash-lite` through `@google/genai`), validated with **Zod**.
+4. **Deterministic code verification** (`src/lib/verify.ts`): every quote must appear in the extracted document text, and every extracted date or amount must appear inside its quote (handling formats like `15th January 2027`, `15/01/2027`, `Rs. 1,500`, `₹1500`). Anything that fails is marked **"Couldn't verify, check yourself"** and never highlighted as fact.
+5. **Proof-on-the-page**: clicking a highlight on the paper focuses its margin note, and clicking a margin note focuses the highlight.
+6. **Export & Extras**: download verified deadlines as an `.ics` calendar file, toggle **English / हिंदी** plain-language explanations, and generate an editable **Draft Reply Letter** grounded in verified items.
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+  U[User: PDF / Photo / Sample] --> E[Browser: pdfjs-dist & tesseract.js]
+  E -->|Text + Word Bounding Boxes| API[/POST /api/analyze/]
+  API -->|Rate Limit + Size Check + Zod| G[Google Gemini API]
+  G -->|Strict JSON| V[verify.ts: Quote, Date & Amount Check]
+  V -->|Verified| H[Paper Highlights + Margin Notes + .ics + Reply Letter]
+  V -->|Failed Check| F[Flagged: Could not verify, check yourself]
+```
+
+---
+
+## Local Setup
+
+### Prerequisites
+- Node.js 20+ (tested on Node 26.15.1)
+- A Google Gemini API key
+
+### Steps
+
+```bash
+git clone https://github.com/Aryan9891/RedPen.git
+cd RedPen
+npm install
+cp .env.example .env.local
+```
+
+Add your key to `.env.local`:
+
+```env
+GEMINI_API_KEY=your_actual_key_here
+```
+
+Run the development server:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Tests & Evaluation
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm test          # Vitest unit tests (verification + .ics export)
+npm run lint      # ESLint
+npm run build     # Next.js production build
+npm run eval      # 15-notice evaluation benchmark (offline + live if GEMINI_API_KEY is set)
+```
 
-## Learn More
+---
 
-To learn more about Next.js, take a look at the following resources:
+## Benchmark Results (15 Fictional Notices)
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Dataset: [`eval/dataset.json`](eval/dataset.json) (15 notices containing **16 deadlines** and **21 monetary/percentage amounts** across `15th January 2027`, `31/01/2027`, `February 10, 2027`, `05-02-2027`, `Rs. 1,500`, `₹42,500`, `1.5%`, etc.).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| Benchmark Mode | Deadlines | Amounts | Notes |
+| --- | --- | --- | --- |
+| **Offline Verification Layer** (`npm run eval`) | **16 / 16 (100.0%)** | **21 / 21 (100.0%)** | Deterministic check of `verifyAnalysisItems`, `datesMatchInQuote`, and `amountsMatchInQuote`. |
+| **Live Gemini End-to-End** | Not run in CI (no key stored in repo) | Not run in CI (no key stored in repo) | Run `GEMINI_API_KEY=... npm run eval` locally to measure live model recall and schema/quote failures. |
 
-## Deploy on Vercel
+---
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Responsible AI & Privacy
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- **No file storage, no database:** PDFs and photos stay in your browser; only extracted plain text is sent to `/api/analyze` (max 25,000 characters, IP rate-limited).
+- **Clear disclosure:** The workspace banner informs users that extracted text is sent to Google Gemini and advises not uploading sensitive personal documents.
+- **Explicit uncertainty:** Unverified AI claims are never highlighted on the page or exported to `.ics`—they are labelled **"Couldn't verify, check yourself"**. Blurry/low-confidence OCR photos trigger a visible warning banner.
