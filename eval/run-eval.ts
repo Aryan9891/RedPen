@@ -35,70 +35,19 @@ function makeEvalDoc(notice: EvalNotice): DocumentData {
   };
 }
 
-function runVerificationOfflineBenchmark(dataset: EvalNotice[]) {
-  console.log("=== Offline Verification-Layer Benchmark (15 Notices) ===");
-  let totalDeadlines = 0;
-  let matchedDeadlines = 0;
-  let totalAmounts = 0;
-  let matchedAmounts = 0;
-  const failures: string[] = [];
+async function main() {
+  const datasetPath = path.resolve(process.cwd(), "eval/dataset.json");
+  const dataset = JSON.parse(
+    fs.readFileSync(datasetPath, "utf8")
+  ) as EvalNotice[];
 
-  for (const notice of dataset) {
-    const doc = makeEvalDoc(notice);
-    // Simulate normalized AI extractions (ISO dates, stripped commas/currency)
-    const simulatedItems = [
-      ...notice.expectedDeadlines.map((d) => ({
-        category: "deadline" as const,
-        explanation: `Deadline: ${d}`,
-        date: d,
-        amount: null,
-        quote: notice.text,
-      })),
-      ...notice.expectedAmounts.map((a) => ({
-        category: "money" as const,
-        explanation: `Amount: ${a}`,
-        date: null,
-        amount: a,
-        quote: notice.text,
-      })),
-    ];
-
-    const verified = verifyAnalysisItems(simulatedItems, doc);
-
-    for (const d of notice.expectedDeadlines) {
-      totalDeadlines++;
-      const ok = verified.some(
-        (v) => v.verified && v.date && datesMatchInQuote(d, v.quote)
-      );
-      if (ok) matchedDeadlines++;
-      else failures.push(`${notice.id}: missed deadline "${d}"`);
-    }
-
-    for (const a of notice.expectedAmounts) {
-      totalAmounts++;
-      const ok = verified.some(
-        (v) => v.verified && v.amount && amountsMatchInQuote(a, v.quote)
-      );
-      if (ok) matchedAmounts++;
-      else failures.push(`${notice.id}: missed amount "${a}"`);
-    }
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey || apiKey === "your_gemini_api_key_here") {
+    console.error("GEMINI_API_KEY is required to run the evaluation benchmark.");
+    process.exit(1);
   }
 
-  console.log(
-    `Deadlines verified: ${matchedDeadlines}/${totalDeadlines} (${(
-      (matchedDeadlines / totalDeadlines) *
-      100
-    ).toFixed(1)}%)`
-  );
-  console.log(
-    `Amounts verified:   ${matchedAmounts}/${totalAmounts} (${(
-      (matchedAmounts / totalAmounts) *
-      100
-    ).toFixed(1)}%)`
-  );
-  if (failures.length > 0) {
-    console.log("Failures:", failures);
-  }
+  await runLiveGeminiBenchmark(dataset, apiKey);
 }
 
 async function runLiveGeminiBenchmark(dataset: EvalNotice[], apiKey: string) {
@@ -207,24 +156,6 @@ async function runLiveGeminiBenchmark(dataset: EvalNotice[], apiKey: string) {
   if (failures.length > 0) {
     console.log("Failures / Extra items:");
     for (const f of failures) console.log(`  - ${f}`);
-  }
-}
-
-async function main() {
-  const datasetPath = path.resolve(process.cwd(), "eval/dataset.json");
-  const dataset = JSON.parse(
-    fs.readFileSync(datasetPath, "utf8")
-  ) as EvalNotice[];
-
-  runVerificationOfflineBenchmark(dataset);
-
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (apiKey && apiKey !== "your_gemini_api_key_here") {
-    await runLiveGeminiBenchmark(dataset, apiKey);
-  } else {
-    console.log(
-      "\nSkipping live Gemini benchmark (set GEMINI_API_KEY to run live model evaluation)."
-    );
   }
 }
 

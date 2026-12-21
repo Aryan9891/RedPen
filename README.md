@@ -4,8 +4,8 @@
 
 Built for **SLAY HACKS 2026**.
 
-- **Live App:** https://redpen-slayhacks.vercel.app
-- **Repository:** https://github.com/Aryan9891/RedPen
+- **Live App:** <https://redpen-slayhacks.vercel.app>
+- **Repository:** <https://github.com/Aryan9891/RedPen>
 
 ---
 
@@ -39,6 +39,7 @@ flowchart LR
 ## Local Setup
 
 ### Prerequisites
+
 - Node.js 20+ (tested on Node 26.15.1)
 - A Google Gemini API key
 
@@ -63,7 +64,7 @@ Run the development server:
 npm run dev
 ```
 
-Open http://localhost:3000.
+Open <http://localhost:3000>.
 
 ### Tests & Evaluation
 
@@ -82,8 +83,7 @@ Dataset: [`eval/dataset.json`](eval/dataset.json) (15 notices containing **16 de
 
 | Benchmark Mode | Deadlines | Amounts | Notes |
 | --- | --- | --- | --- |
-| **Offline Verification Layer** (`npm run eval`) | **16 / 16 (100.0%)** | **21 / 21 (100.0%)** | Deterministic check of `verifyAnalysisItems`, `datesMatchInQuote`, and `amountsMatchInQuote`. |
-| **Live Gemini End-to-End** (`gemini-3.5-flash-lite`) | **16 / 16 (100.0%)** | **21 / 21 (100.0%)** | Measured across all 15 notices on Dec 21, 2026. Note: transient HTTP `503` high-demand spikes were observed on initial unretried calls and mitigated with automatic backoff retry. |
+| **Live Gemini End-to-End** (`gemini-3.5-flash-lite`) | Pending re-run | Pending re-run | Re-running with precision + recall + 5 harder OCR/PDF test cases. |
 
 ---
 
