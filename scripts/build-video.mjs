@@ -103,7 +103,47 @@ for (let i = 1; i <= 7; i++) {
 
   const vidDur = cut.end - cut.start;
 
-  if (i === 5 && vidDur > audioDur + 2) {
+  if (i === 1 && cut.click && cut.ready) {
+    // Keep Home + click + 1.5s loading wait, then jump to highlights so they are visible by 0:06
+    const headDur = Math.min(cut.ready - cut.start, cut.click - cut.start + 1.5);
+    const tailDur = Math.max(1, audioDur - headDur);
+    const tailStart = cut.ready;
+    const filter = [
+      `[0:v]trim=start=${cut.start.toFixed(3)}:duration=${headDur.toFixed(3)},setpts=PTS-STARTPTS,fps=30,scale=1920:1080[v0]`,
+      `[0:v]trim=start=${tailStart.toFixed(3)}:duration=${tailDur.toFixed(3)},setpts=PTS-STARTPTS,fps=30,scale=1920:1080[v1]`,
+      `[v0][v1]concat=n=2:v=1:a=0[vout]`,
+    ].join(";");
+    execFileSync(
+      "ffmpeg",
+      [
+        "-y",
+        "-i",
+        srcVideo,
+        "-i",
+        srcAudio,
+        "-filter_complex",
+        filter,
+        "-map",
+        "[vout]",
+        "-map",
+        "1:a",
+        "-c:v",
+        "libx264",
+        "-pix_fmt",
+        "yuv420p",
+        "-r",
+        "30",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "192k",
+        "-t",
+        audioDur.toFixed(3),
+        clipOut,
+      ],
+      { stdio: "inherit" }
+    );
+  } else if (i === 5 && vidDur > audioDur + 2) {
     // Cut loading wait to 3 seconds and hold on the results
     const headDur = 3.0;
     const tailDur = Math.max(1, audioDur - headDur);

@@ -115,20 +115,26 @@ async function main() {
     await pageA.goto(LIVE_URL, { waitUntil: "load", timeout: 45000 });
     await pageA.evaluate(() => document.fonts.ready);
 
-    // Scene 1 (~20.01s): Home -> open University Fee Notice
+    // Scene 1 (~20.01s): Home -> open University Fee Notice (record click & analysisReady timestamps)
     const s1Start = secA();
-    await pageA.waitForTimeout(2500);
+    await pageA.waitForTimeout(3000);
     await moveAndClick(
       pageA,
       pageA.getByRole("button", { name: "University Fee Notice", exact: true })
     );
+    const s1Clicked = secA();
     await waitForAnalysis(pageA, "Scene 1");
-    const s1Elapsed = secA() - s1Start;
-    if (s1Elapsed < 20.01) {
-      await pageA.waitForTimeout((20.01 - s1Elapsed) * 1000);
-    }
+    const s1Ready = secA();
+    // Hold at least 16s after highlights appear so trimming loading wait leaves full audioDur
+    await pageA.waitForTimeout(16000);
     const s1End = secA();
-    cuts.scene1 = { file: "session-a.webm", start: s1Start, end: s1End };
+    cuts.scene1 = {
+      file: "session-a.webm",
+      start: s1Start,
+      click: s1Clicked,
+      ready: s1Ready,
+      end: s1End,
+    };
 
     // Scene 2 (~12.26s): Click two actual highlights on the paper (deadline + money)
     const s2Start = secA();
