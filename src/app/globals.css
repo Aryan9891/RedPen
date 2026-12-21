@@ -1,0 +1,62 @@
+@import "tailwindcss";
+
+:root {
+  --desk-bg: #eef1f5;
+  --paper-bg: #ffffff;
+  --ink: #14171a;
+  --ink-muted: #525b66;
+  --rule: #d5dce4;
+
+  /* Colour carries meaning only */
+  --deadline-bg: rgba(239, 68, 68, 0.22);
+  --deadline-border: #dc2626;
+  --deadline-ink: #991b1b;
+
+  --money-bg: rgba(250, 204, 21, 0.36);
+  --money-border: #ca8a04;
+  --money-ink: #854d0e;
+
+  --action-bg: rgba(59, 130, 246, 0.20);
+  --action-border: #2563eb;
+  --action-ink: #1e40af;
+
+  --unverified-bg: rgba(107, 114, 128, 0.12);
+  --unverified-border: #6b7280;
+  --unverified-ink: #374151;
+}
+
+@theme inline {
+  --color-background: var(--desk-bg);
+  --color-foreground: var(--ink);
+  --font-sans: var(--font-atkinson), system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-ibm-plex-mono), ui-monospace, monospace;
+}
+
+body {
+  background-color: var(--desk-bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+
+/* Signature motion: marker stroke drawing left-to-right */
+@keyframes markerDraw {
+  from {
+    transform: scaleX(0);
+    opacity: 0.5;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+.marker-highlight {
+  transform-origin: left center;
+  animation: markerDraw 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marker-highlight {
+    animation: none;
+  }
+}
