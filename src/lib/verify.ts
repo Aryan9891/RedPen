@@ -244,12 +244,44 @@ function stripDateSpans(input: string): string {
 }
 
 /**
- * Verifies that `amountStr` (e.g. "Rs. 1,500" or "₹1500" or "1.5%")
- * actually appears in `quote` outside of any date spans.
+ * Extracts monetary or percentage amounts that have an explicit currency
+ * (₹, Rs, INR, रुपये, $) or % marker next to the number.
+ */
+export function extractMoneyCandidates(rawInput: string): ParsedAmount[] {
+  const input = normalizeDevanagariDigits(rawInput);
+  const results: ParsedAmount[] = [];
+  const numPattern = "(\\d{1,3}(?:,\\d{2,3})+(?:\\.\\d+)?|\\d+(?:\\.\\d+)?)";
+  const prefixRegex = new RegExp(
+    `(?:₹|Rs\\.?|INR|\\$|रुपये|रु\\.?)\\s*${numPattern}`,
+    "gi"
+  );
+  const suffixRegex = new RegExp(
+    `${numPattern}\\s*(%|रुपये|रु\\.?|Rs\\.?|INR|₹)`,
+    "gi"
+  );
+
+  for (const m of input.matchAll(prefixRegex)) {
+    const value = Number(m[1].replace(/,/g, ""));
+    if (Number.isFinite(value)) {
+      results.push({ value, isPercent: false });
+    }
+  }
+  for (const m of input.matchAll(suffixRegex)) {
+    const value = Number(m[1].replace(/,/g, ""));
+    if (Number.isFinite(value)) {
+      results.push({ value, isPercent: m[2] === "%" });
+    }
+  }
+  return results;
+}
+
+/**
+ * Verifies that `amountStr` (e.g. "Rs. 1,500", "₹1500", "1500 रुपये", "1.5%")
+ * actually appears in `quote` with a currency/percent marker outside date spans.
  */
 export function amountsMatchInQuote(amountStr: string, quote: string): boolean {
   const expected = extractAmountCandidates(amountStr);
-  const inQuote = extractAmountCandidates(stripDateSpans(quote));
+  const inQuote = extractMoneyCandidates(stripDateSpans(quote));
   if (expected.length === 0 || inQuote.length === 0) return false;
 
   return expected.some((exp) =>

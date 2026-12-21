@@ -96,9 +96,12 @@ describe("amountsMatchInQuote", () => {
     expect(
       amountsMatchInQuote("1.5%", "plus 1.5% monthly interest on unpaid balance.")
     ).toBe(true);
+    expect(
+      amountsMatchInQuote("₹1500", "Pay 1500 रुपये fine immediately.")
+    ).toBe(true);
   });
 
-  it("rejects amounts that do not appear in the quote or only belong to dates", () => {
+  it("rejects amounts that do not appear in the quote or only belong to dates or non-money numbers", () => {
     expect(
       amountsMatchInQuote("₹5,000", "attract a late fee of Rs. 1,500 until 25th January.")
     ).toBe(false);
@@ -107,6 +110,12 @@ describe("amountsMatchInQuote", () => {
     ).toBe(false);
     expect(
       amountsMatchInQuote("₹2027", "Pay by 15 January 2027.")
+    ).toBe(false);
+    expect(
+      amountsMatchInQuote("Rs. 3", "Submit form at Counter 3.")
+    ).toBe(false);
+    expect(
+      amountsMatchInQuote("₹10", "Visit between 10:00 AM and 4:00 PM.")
     ).toBe(false);
   });
 });
