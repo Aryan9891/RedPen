@@ -48,3 +48,4 @@ export type WorkspaceStatus =
   | { state: "loading"; step: string }
   | { state: "error"; message: string }
   | { state: "ready" };
+

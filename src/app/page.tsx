@@ -4,6 +4,8 @@ import { useState } from "react";
 import { buildSampleDocument } from "@/lib/samples";
 import { extractImageFile } from "@/lib/extractImage";
 import { extractPdfFile } from "@/lib/extractPdf";
+import { verifyAnalysisItems } from "@/lib/verify";
+import type { NoticeItemInput } from "@/lib/schema";
 import type {
   AnalyzedItem,
   DocumentData,
@@ -21,15 +23,55 @@ export default function Home() {
   const [items, setItems] = useState<AnalyzedItem[]>([]);
   const [activeItemId, setActiveItemId] = useState<string | null>(null);
   const [status, setStatus] = useState<WorkspaceStatus>({ state: "empty" });
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
 
-  function handleSelectSample(sampleId: string) {
+  async function analyzeDocument(doc: DocumentData) {
+    setDocument(doc);
+    setItems([]);
+    setActiveItemId(null);
+    setAnalysisError(null);
+    setStatus({
+      state: "loading",
+      step: "Finding deadlines, fees, and actions with Gemini...",
+    });
+
+    try {
+      const res = await fetch("/api/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: doc.fullText }),
+      });
+
+      const payload = (await res.json()) as {
+        items?: NoticeItemInput[];
+        error?: string;
+      };
+
+      if (!res.ok || !Array.isArray(payload.items)) {
+        setAnalysisError(
+          payload.error ?? "Analysis failed. Please try again."
+        );
+        setStatus({ state: "ready" });
+        return;
+      }
+
+      const verified = verifyAnalysisItems(payload.items, doc);
+      setItems(verified);
+      setStatus({ state: "ready" });
+    } catch {
+      setAnalysisError(
+        "Could not reach the analysis service. Check your connection and try again."
+      );
+      setStatus({ state: "ready" });
+    }
+  }
+
+  async function handleSelectSample(sampleId: string) {
     setStatus({ state: "loading", step: "Putting sample notice on the desk..." });
+    setAnalysisError(null);
     try {
       const doc = buildSampleDocument(sampleId);
-      setDocument(doc);
-      setItems([]);
-      setActiveItemId(null);
-      setStatus({ state: "ready" });
+      await analyzeDocument(doc);
     } catch {
       setStatus({
         state: "error",
@@ -64,6 +106,7 @@ export default function Home() {
     }
 
     setStatus({ state: "loading", step: "Reading document..." });
+    setAnalysisError(null);
 
     try {
       const onProgress = (step: string) =>
@@ -73,10 +116,7 @@ export default function Home() {
         ? await extractPdfFile(file, onProgress)
         : await extractImageFile(file, onProgress);
 
-      setDocument(doc);
-      setItems([]);
-      setActiveItemId(null);
-      setStatus({ state: "ready" });
+      await analyzeDocument(doc);
     } catch (err) {
       const message =
         err instanceof Error
@@ -90,6 +130,7 @@ export default function Home() {
     setDocument(null);
     setItems([]);
     setActiveItemId(null);
+    setAnalysisError(null);
     setStatus({ state: "empty" });
   }
 
@@ -126,6 +167,7 @@ export default function Home() {
           activeItemId={activeItemId}
           onSelectItem={setActiveItemId}
           hasDocument={status.state === "ready" && document !== null}
+          analysisError={analysisError}
         />
       </main>
     </div>

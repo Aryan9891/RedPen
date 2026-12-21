@@ -1,0 +1,289 @@
+import type { NoticeItemInput } from "./schema";
+import type { AnalyzedItem, DocumentData, WordBox } from "./types";
+
+const MONTHS: Record<string, number> = {
+  jan: 1,
+  january: 1,
+  feb: 2,
+  february: 2,
+  mar: 3,
+  march: 3,
+  apr: 4,
+  april: 4,
+  may: 5,
+  jun: 6,
+  june: 6,
+  jul: 7,
+  july: 7,
+  aug: 8,
+  august: 8,
+  sep: 9,
+  sept: 9,
+  september: 9,
+  oct: 10,
+  october: 10,
+  nov: 11,
+  november: 11,
+  dec: 12,
+  december: 12,
+};
+
+interface NormalizedMap {
+  norm: string;
+  origIndexAt: number[];
+}
+
+/**
+ * Collapses whitespace runs to single spaces and normalizes smart quotes/dashes
+ * while preserving a character-level map back to original string indices.
+ */
+function normalizeWithMap(raw: string): NormalizedMap {
+  const chars: string[] = [];
+  const origIndexAt: number[] = [];
+  let prevWasSpace = true;
+
+  for (let i = 0; i < raw.length; i++) {
+    let ch = raw[i];
+    if (ch === "\u2018" || ch === "\u2019") ch = "'";
+    else if (ch === "\u201C" || ch === "\u201D") ch = '"';
+    else if (ch === "\u2013" || ch === "\u2014") ch = "-";
+
+    if (/\s/.test(ch)) {
+      if (!prevWasSpace) {
+        chars.push(" ");
+        origIndexAt.push(i);
+        prevWasSpace = true;
+      }
+    } else {
+      chars.push(ch);
+      origIndexAt.push(i);
+      prevWasSpace = false;
+    }
+  }
+
+  if (chars.length > 0 && chars[chars.length - 1] === " ") {
+    chars.pop();
+    origIndexAt.pop();
+  }
+
+  return { norm: chars.join(""), origIndexAt };
+}
+
+/**
+ * Finds the [charStart, charEnd] span of `quote` in `rawText` using normalized
+ * whitespace/quote matching (case-insensitive fallback).
+ */
+export function findQuoteSpan(
+  rawText: string,
+  quote: string
+): { start: number; end: number } | null {
+  const cleanQuote = normalizeWithMap(quote).norm;
+  if (cleanQuote.length < 4) return null;
+
+  const { norm, origIndexAt } = normalizeWithMap(rawText);
+
+  let idx = norm.indexOf(cleanQuote);
+  if (idx === -1) {
+    idx = norm.toLowerCase().indexOf(cleanQuote.toLowerCase());
+  }
+  if (idx === -1) return null;
+
+  const start = origIndexAt[idx];
+  const lastNormIdx = idx + cleanQuote.length - 1;
+  const end = origIndexAt[lastNormIdx] + 1;
+  return { start, end };
+}
+
+export interface ParsedDate {
+  day: number;
+  month: number;
+  year: number | null;
+}
+
+/**
+ * Extracts all recognizable calendar date candidates from a string.
+ * Supports: "15th January 2027", "15 January", "January 15, 2027",
+ * "15/01/2027", "15-01-2027", "2027-01-15", "31/01/27".
+ */
+export function extractDateCandidates(input: string): ParsedDate[] {
+  const results: ParsedDate[] = [];
+
+  // 1. ISO: YYYY-MM-DD or YYYY/MM/DD
+  for (const m of input.matchAll(/\b(\d{4})[-/](\d{1,2})[-/](\d{1,2})\b/g)) {
+    const year = Number(m[1]);
+    const month = Number(m[2]);
+    const day = Number(m[3]);
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      results.push({ day, month, year });
+    }
+  }
+
+  // 2. DD/MM/YYYY or DD-MM-YYYY or DD/MM/YY (Indian & standard notice format)
+  for (const m of input.matchAll(/\b(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})\b/g)) {
+    const day = Number(m[1]);
+    const month = Number(m[2]);
+    let year = Number(m[3]);
+    if (year < 100) year += 2000;
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      results.push({ day, month, year });
+    }
+  }
+
+  // 3. "15th January 2027", "15 Jan 2027", "15th January"
+  const monthNames = Object.keys(MONTHS).join("|");
+  const dmyRegex = new RegExp(
+    `\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(${monthNames})(?:,?\\s+(\\d{4}))?\\b`,
+    "gi"
+  );
+  for (const m of input.matchAll(dmyRegex)) {
+    const day = Number(m[1]);
+    const month = MONTHS[m[2].toLowerCase()];
+    const year = m[3] ? Number(m[3]) : null;
+    if (month && day >= 1 && day <= 31) {
+      results.push({ day, month, year });
+    }
+  }
+
+  // 4. "January 15, 2027" or "February 10"
+  const mdyRegex = new RegExp(
+    `\\b(${monthNames})\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(\\d{4}))?\\b`,
+    "gi"
+  );
+  for (const m of input.matchAll(mdyRegex)) {
+    const month = MONTHS[m[1].toLowerCase()];
+    const day = Number(m[2]);
+    const year = m[3] ? Number(m[3]) : null;
+    if (month && day >= 1 && day <= 31) {
+      results.push({ day, month, year });
+    }
+  }
+
+  return results;
+}
+
+/**
+ * Verifies that `dateStr` refers to a date actually present inside `quote`.
+ */
+export function datesMatchInQuote(dateStr: string, quote: string): boolean {
+  const normDate = normalizeWithMap(dateStr).norm.toLowerCase();
+  const normQuote = normalizeWithMap(quote).norm.toLowerCase();
+  if (normQuote.includes(normDate)) return true;
+
+  const expected = extractDateCandidates(dateStr);
+  const inQuote = extractDateCandidates(quote);
+  if (expected.length === 0 || inQuote.length === 0) return false;
+
+  return expected.some((exp) =>
+    inQuote.some(
+      (q) =>
+        q.day === exp.day &&
+        q.month === exp.month &&
+        (exp.year === null || q.year === null || exp.year === q.year)
+    )
+  );
+}
+
+interface ParsedAmount {
+  value: number;
+  isPercent: boolean;
+}
+
+/**
+ * Extracts numeric monetary or percentage amounts from a string, ignoring
+ * currency prefixes (₹, Rs., INR, $) and thousands commas.
+ */
+export function extractAmountCandidates(input: string): ParsedAmount[] {
+  const results: ParsedAmount[] = [];
+  const regex = /(?:₹|Rs\.?|INR|\$)?\s*(\d{1,3}(?:,\d{2,3})+(?:\.\d+)?|\d+(?:\.\d+)?)\s*(%)?/gi;
+
+  for (const m of input.matchAll(regex)) {
+    const rawNum = m[1].replace(/,/g, "");
+    const value = Number(rawNum);
+    if (!Number.isFinite(value)) continue;
+    const isPercent = Boolean(m[2]);
+    results.push({ value, isPercent });
+  }
+  return results;
+}
+
+/**
+ * Verifies that `amountStr` (e.g. "Rs. 1,500" or "₹1500" or "1.5%")
+ * actually appears in `quote`.
+ */
+export function amountsMatchInQuote(amountStr: string, quote: string): boolean {
+  const expected = extractAmountCandidates(amountStr);
+  const inQuote = extractAmountCandidates(quote);
+  if (expected.length === 0 || inQuote.length === 0) return false;
+
+  return expected.some((exp) =>
+    inQuote.some(
+      (q) =>
+        q.isPercent === exp.isPercent &&
+        Math.abs(q.value - exp.value) < 0.001
+    )
+  );
+}
+
+function collectBoxesForSpan(
+  words: WordBox[],
+  start: number,
+  end: number
+): WordBox[] {
+  return words.filter((w) => w.charEnd > start && w.charStart < end);
+}
+
+/**
+ * Deterministic verification layer:
+ * 1. Quote must appear in the extracted document text.
+ * 2. Any extracted date must appear in the quote (across common date formats).
+ * 3. Any extracted amount must appear in the quote (across currency/comma formats).
+ * Anything failing verification is marked `verified: false` with no page highlights.
+ */
+export function verifyAnalysisItems(
+  rawItems: NoticeItemInput[],
+  document: DocumentData
+): AnalyzedItem[] {
+  return rawItems.map((item, idx) => {
+    const id = `item-${idx + 1}`;
+    let matchedBoxes: WordBox[] = [];
+    let quoteFound = false;
+
+    for (const page of document.pages) {
+      const span = findQuoteSpan(page.text, item.quote);
+      if (span) {
+        quoteFound = true;
+        matchedBoxes = collectBoxesForSpan(page.words, span.start, span.end);
+        break;
+      }
+    }
+
+    // Fallback: check fullText if quote spans across page boundary
+    if (!quoteFound && findQuoteSpan(document.fullText, item.quote)) {
+      quoteFound = true;
+    }
+
+    const dateOk =
+      !item.date || datesMatchInQuote(item.date, item.quote);
+    const amountOk =
+      !item.amount || amountsMatchInQuote(item.amount, item.quote);
+
+    const verified = quoteFound && dateOk && amountOk;
+
+    let verificationNote: string | undefined;
+    if (!verified) {
+      verificationNote = "Couldn't verify, check yourself";
+    }
+
+    return {
+      id,
+      category: item.category,
+      explanation: item.explanation,
+      date: item.date,
+      amount: item.amount,
+      quote: item.quote,
+      verified,
+      verificationNote,
+      boxes: verified ? matchedBoxes : [],
+    };
+  });
+}

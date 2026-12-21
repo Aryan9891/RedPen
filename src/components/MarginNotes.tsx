@@ -8,6 +8,7 @@ interface MarginNotesProps {
   activeItemId: string | null;
   onSelectItem: (id: string) => void;
   hasDocument: boolean;
+  analysisError?: string | null;
 }
 
 const CATEGORY_META: Record<
@@ -39,7 +40,19 @@ function NotesList({
   activeItemId,
   onSelectItem,
   hasDocument,
+  analysisError,
 }: MarginNotesProps) {
+  if (analysisError) {
+    return (
+      <div
+        role="alert"
+        className="p-3 rounded-sm border border-[var(--deadline-border)] bg-[var(--deadline-bg)] text-sm text-[var(--ink)]"
+      >
+        <strong>Analysis error:</strong> {analysisError}
+      </div>
+    );
+  }
+
   if (!hasDocument) {
     return (
       <p className="text-sm text-[var(--ink-muted)]">
@@ -52,8 +65,7 @@ function NotesList({
   if (items.length === 0) {
     return (
       <p className="text-sm text-[var(--ink-muted)]">
-        Document loaded on the desk. AI extraction &amp; verification will run
-        automatically once Step 4 is wired.
+        No deadlines, fees, or required actions were found in this notice.
       </p>
     );
   }
