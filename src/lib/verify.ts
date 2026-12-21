@@ -203,13 +203,35 @@ export function extractAmountCandidates(input: string): ParsedAmount[] {
   return results;
 }
 
+const MONTH_NAMES_PATTERN = Object.keys(MONTHS).join("|");
+const DATE_PATTERNS = [
+  /\b\d{4}[-/]\d{1,2}[-/]\d{1,2}\b/g,
+  /\b\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}\b/g,
+  new RegExp(
+    `\\b\\d{1,2}(?:st|nd|rd|th)?\\s+(?:${MONTH_NAMES_PATTERN})(?:,?\\s+\\d{4})?\\b`,
+    "gi"
+  ),
+  new RegExp(
+    `\\b(?:${MONTH_NAMES_PATTERN})\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?\\b`,
+    "gi"
+  ),
+];
+
+function stripDateSpans(input: string): string {
+  let cleaned = input;
+  for (const pattern of DATE_PATTERNS) {
+    cleaned = cleaned.replace(pattern, " ");
+  }
+  return cleaned;
+}
+
 /**
  * Verifies that `amountStr` (e.g. "Rs. 1,500" or "₹1500" or "1.5%")
- * actually appears in `quote`.
+ * actually appears in `quote` outside of any date spans.
  */
 export function amountsMatchInQuote(amountStr: string, quote: string): boolean {
   const expected = extractAmountCandidates(amountStr);
-  const inQuote = extractAmountCandidates(quote);
+  const inQuote = extractAmountCandidates(stripDateSpans(quote));
   if (expected.length === 0 || inQuote.length === 0) return false;
 
   return expected.some((exp) =>

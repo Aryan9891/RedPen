@@ -95,9 +95,15 @@ describe("amountsMatchInQuote", () => {
     ).toBe(true);
   });
 
-  it("rejects amounts that do not appear in the quote", () => {
+  it("rejects amounts that do not appear in the quote or only belong to dates", () => {
     expect(
       amountsMatchInQuote("₹5,000", "attract a late fee of Rs. 1,500 until 25th January.")
+    ).toBe(false);
+    expect(
+      amountsMatchInQuote("Rs. 15", "Pay by 15 January 2027.")
+    ).toBe(false);
+    expect(
+      amountsMatchInQuote("₹2027", "Pay by 15 January 2027.")
     ).toBe(false);
   });
 });
