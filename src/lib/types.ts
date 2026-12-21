@@ -42,6 +42,8 @@ export interface AnalyzedItem {
   verified: boolean;
   verificationNote?: string;
   boxes: WordBox[];
+  /** Subset of `boxes` matching only the date (for deadline) or amount (for money), or all boxes (for action). */
+  primaryBoxes?: WordBox[];
 }
 
 export type WorkspaceStatus =

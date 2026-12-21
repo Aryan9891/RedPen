@@ -76,8 +76,14 @@ export function DocumentViewer({
       )}
 
       {document.pages.map((page) => {
-        const pageHighlights = verifiedItems.flatMap((item) =>
-          item.boxes
+        const pageContextHighlights = verifiedItems.flatMap((item) => {
+          const primarySet = new Set(item.primaryBoxes ?? item.boxes);
+          return item.boxes
+            .filter((b) => b.page === page.pageNumber && !primarySet.has(b))
+            .map((box, idx) => ({ item, box, idx }));
+        });
+        const pagePrimaryHighlights = verifiedItems.flatMap((item) =>
+          (item.primaryBoxes ?? item.boxes)
             .filter((b) => b.page === page.pageNumber)
             .map((box, idx) => ({ item, box, idx }))
         );
@@ -99,7 +105,23 @@ export function DocumentViewer({
               className="absolute inset-0 pointer-events-none"
               aria-hidden="false"
             >
-              {pageHighlights.map(({ item, box, idx }) => {
+              {/* Faint neutral underline for supporting context words in the quote */}
+              {pageContextHighlights.map(({ item, box, idx }) => (
+                <span
+                  key={`${item.id}-ctx-${idx}`}
+                  style={{
+                    left: `${box.x * 100}%`,
+                    top: `${box.y * 100}%`,
+                    width: `${box.width * 100}%`,
+                    height: `${box.height * 100}%`,
+                    borderBottom: "1.5px solid rgba(82, 91, 102, 0.38)",
+                  }}
+                  className="absolute pointer-events-none"
+                />
+              ))}
+
+              {/* Primary semantic highlights: red=date, yellow=money, blue=action */}
+              {pagePrimaryHighlights.map(({ item, box, idx }) => {
                 const style = CATEGORY_STYLES[item.category];
                 const isSelected = activeItemId === item.id;
                 return (
@@ -107,6 +129,7 @@ export function DocumentViewer({
                     key={`${item.id}-${idx}`}
                     type="button"
                     data-highlight-id={item.id}
+                    data-highlight-category={item.category}
                     onClick={() => onSelectItem(item.id)}
                     aria-label={`${style.label}: ${item.explanation}`}
                     style={{
@@ -118,8 +141,8 @@ export function DocumentViewer({
                       borderBottom: `2px solid ${style.border}`,
                       animationDelay: `${Math.min(idx * 40, 240)}ms`,
                     }}
-                    className={`marker-highlight pointer-events-auto absolute rounded-[2px] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ink)] ${
-                      isSelected ? "ring-2 ring-[var(--ink)]" : ""
+                    className={`marker-highlight pointer-events-auto absolute z-10 rounded-[2px] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ink)] ${
+                      isSelected ? "ring-2 ring-[var(--ink)] z-20" : ""
                     }`}
                   />
                 );

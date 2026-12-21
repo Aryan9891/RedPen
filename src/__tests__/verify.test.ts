@@ -235,5 +235,8 @@ describe("verifyAnalysisItems", () => {
       doc
     );
     expect(validBoth[0].verified).toBe(true);
+    expect(
+      validBoth[0].primaryBoxes?.map((b) => b.text).join(" ")
+    ).toBe("15th January 2027.");
   });
 });

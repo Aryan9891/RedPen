@@ -343,6 +343,62 @@ function collectBoxesForSpan(
   return words.filter((w) => w.charEnd > start && w.charStart < end);
 }
 
+function findPrimaryBoxesInSpan(
+  pageText: string,
+  pageWords: WordBox[],
+  spanStart: number,
+  spanEnd: number,
+  category: "deadline" | "money" | "action"
+): WordBox[] {
+  const quoteSlice = pageText.slice(spanStart, spanEnd);
+  if (category === "action") {
+    return collectBoxesForSpan(pageWords, spanStart, spanEnd);
+  }
+
+  const primary: WordBox[] = [];
+  const seen = new Set<WordBox>();
+
+  if (category === "deadline") {
+    for (const pattern of DATE_PATTERNS) {
+      const re = new RegExp(pattern.source, pattern.flags);
+      for (const m of quoteSlice.matchAll(re)) {
+        if (m.index === undefined) continue;
+        const absStart = spanStart + m.index;
+        const absEnd = absStart + m[0].length;
+        for (const box of collectBoxesForSpan(pageWords, absStart, absEnd)) {
+          if (!seen.has(box)) {
+            seen.add(box);
+            primary.push(box);
+          }
+        }
+      }
+    }
+  } else if (category === "money") {
+    const numPattern = "(\\d{1,3}(?:,\\d{2,3})+(?:\\.\\d+)?|\\d+(?:\\.\\d+)?)";
+    const moneyPatterns = [
+      new RegExp(`(?:₹|Rs\\.?|INR|\\$|रुपये|रु\\.?|rupees?)\\s*${numPattern}`, "gi"),
+      new RegExp(`${numPattern}\\s*(%|रुपये|रु\\.?|rupees?|Rs\\.?|INR|₹)`, "gi"),
+    ];
+    for (const re of moneyPatterns) {
+      for (const m of quoteSlice.matchAll(re)) {
+        if (m.index === undefined) continue;
+        const absStart = spanStart + m.index;
+        const absEnd = absStart + m[0].length;
+        for (const box of collectBoxesForSpan(pageWords, absStart, absEnd)) {
+          if (!seen.has(box)) {
+            seen.add(box);
+            primary.push(box);
+          }
+        }
+      }
+    }
+  }
+
+  return primary.length > 0
+    ? primary
+    : collectBoxesForSpan(pageWords, spanStart, spanEnd);
+}
+
 /**
  * Deterministic verification layer:
  * 1. Quote must appear in the extracted document text.
@@ -357,6 +413,7 @@ export function verifyAnalysisItems(
   return rawItems.map((item, idx) => {
     const id = `item-${idx + 1}`;
     let matchedBoxes: WordBox[] = [];
+    let primaryBoxes: WordBox[] = [];
     let quoteFound = false;
 
     for (const page of document.pages) {
@@ -364,6 +421,13 @@ export function verifyAnalysisItems(
       if (span) {
         quoteFound = true;
         matchedBoxes = collectBoxesForSpan(page.words, span.start, span.end);
+        primaryBoxes = findPrimaryBoxesInSpan(
+          page.text,
+          page.words,
+          span.start,
+          span.end,
+          item.category
+        );
         break;
       }
     }
@@ -406,6 +470,7 @@ export function verifyAnalysisItems(
       verified,
       verificationNote,
       boxes: verified ? matchedBoxes : [],
+      primaryBoxes: verified ? primaryBoxes : [],
     };
   });
 }
