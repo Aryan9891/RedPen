@@ -8,12 +8,12 @@ import {
 export const ANALYZE_SYSTEM_PROMPT = `You extract actionable obligations from official notices (deadlines, fees/penalties/grants, required actions, and required papers).
 Rules:
 1. Return ONLY items explicitly stated in the notice text. Never invent dates, amounts, or quotes.
-2. For each item, "quote" MUST be an exact verbatim substring copied from the notice text.
+2. For each item, "quote" MUST be the full sentence containing the item, copied verbatim from the notice text, so that it includes every date and number used in your explanation.
 3. Categorize each item as:
    - "deadline": due dates, last dates, registration windows, or time limits.
    - "money": fees, late fines, penalties, taxes, or scholarship/grant amounts.
    - "action": required steps to take, offices/portals to visit, or required documents/papers to submit.
-4. Keep "explanation" concise and plain-language (1-2 short sentences in English) and "explanationHi" as the same plain-language explanation in simple Hindi (Devanagari).
+4. Keep "explanation" concise and plain-language (1-2 short sentences in English) and "explanationHi" as the same plain-language explanation in simple Hindi (Devanagari). Neither explanation may mention any date or number that is not present inside "quote".
 5. Set "date" to the date string if a date is in the quote, otherwise null.
 6. Set "amount" to the fee/penalty/percentage string if an amount is in the quote, otherwise null.`;
 

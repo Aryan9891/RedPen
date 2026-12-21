@@ -252,11 +252,11 @@ export function extractMoneyCandidates(rawInput: string): ParsedAmount[] {
   const results: ParsedAmount[] = [];
   const numPattern = "(\\d{1,3}(?:,\\d{2,3})+(?:\\.\\d+)?|\\d+(?:\\.\\d+)?)";
   const prefixRegex = new RegExp(
-    `(?:₹|Rs\\.?|INR|\\$|रुपये|रु\\.?)\\s*${numPattern}`,
+    `(?:₹|Rs\\.?|INR|\\$|रुपये|रु\\.?|rupees?)\\s*${numPattern}`,
     "gi"
   );
   const suffixRegex = new RegExp(
-    `${numPattern}\\s*(%|रुपये|रु\\.?|Rs\\.?|INR|₹)`,
+    `${numPattern}\\s*(%|रुपये|रु\\.?|rupees?|Rs\\.?|INR|₹)`,
     "gi"
   );
 

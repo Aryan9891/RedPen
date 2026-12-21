@@ -99,6 +99,9 @@ describe("amountsMatchInQuote", () => {
     expect(
       amountsMatchInQuote("₹1500", "Pay 1500 रुपये fine immediately.")
     ).toBe(true);
+    expect(
+      amountsMatchInQuote("₹300", "Late fee is 300 rupees after due date.")
+    ).toBe(true);
   });
 
   it("rejects amounts that do not appear in the quote or only belong to dates or non-money numbers", () => {
