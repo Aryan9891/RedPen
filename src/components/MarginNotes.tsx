@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { buildIcsFromItems, countExportableDeadlines } from "@/lib/ics";
 import type { AnalyzedItem, ItemCategory } from "@/lib/types";
 
 interface MarginNotesProps {
+  documentTitle?: string;
   items: AnalyzedItem[];
   activeItemId: string | null;
   onSelectItem: (id: string) => void;
@@ -144,6 +146,44 @@ function NotesList({
 
 export function MarginNotes(props: MarginNotesProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const exportableCount = countExportableDeadlines(props.items);
+
+  useEffect(() => {
+    if (!props.activeItemId) return;
+    const noteEl = window.document.querySelector(
+      `[data-note-id="${props.activeItemId}"]`
+    );
+    if (noteEl) {
+      const reduced = window.matchMedia(
+        "(prefers-reduced-motion: reduce)"
+      ).matches;
+      noteEl.scrollIntoView({
+        behavior: reduced ? "auto" : "smooth",
+        block: "nearest",
+      });
+    }
+  }, [props.activeItemId]);
+
+  function handleExportIcs() {
+    const title = props.documentTitle ?? "Notice";
+    const icsContent = buildIcsFromItems(title, props.items);
+    const blob = new Blob([icsContent], {
+      type: "text/calendar;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = window.document.createElement("a");
+    const slug = title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 40);
+    a.href = url;
+    a.download = `${slug || "notice"}-deadlines.ics`;
+    window.document.body.appendChild(a);
+    a.click();
+    window.document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
 
   return (
     <>
@@ -152,7 +192,7 @@ export function MarginNotes(props: MarginNotesProps) {
         aria-label="Margin notes"
         className="hidden lg:block lg:col-span-4 bg-[var(--paper-bg)] border border-[var(--rule)] rounded-sm p-5 sticky top-4 max-h-[calc(100vh-2rem)] overflow-y-auto"
       >
-        <div className="flex items-center justify-between mb-3">
+        <div className="flex items-center justify-between gap-2 mb-3">
           <h2 className="text-sm font-bold uppercase tracking-wider text-[var(--ink-muted)]">
             Margin Notes
           </h2>
@@ -163,6 +203,18 @@ export function MarginNotes(props: MarginNotesProps) {
             </span>
           )}
         </div>
+
+        {exportableCount > 0 && (
+          <button
+            type="button"
+            onClick={handleExportIcs}
+            className="w-full mb-4 px-3 py-2 text-xs font-bold rounded-sm border border-[var(--ink)] bg-[var(--desk-bg)] text-[var(--ink)] hover:bg-[var(--ink)] hover:text-white transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]"
+          >
+            Export {exportableCount}{" "}
+            {exportableCount === 1 ? "Deadline" : "Deadlines"} (.ics)
+          </button>
+        )}
+
         <NotesList {...props} />
       </aside>
 
@@ -183,7 +235,17 @@ export function MarginNotes(props: MarginNotesProps) {
         </button>
 
         {mobileOpen && (
-          <div className="px-4 pb-5 pt-1 max-h-[58vh] overflow-y-auto border-t border-[var(--rule)]">
+          <div className="px-4 pb-5 pt-2 max-h-[58vh] overflow-y-auto border-t border-[var(--rule)] space-y-3">
+            {exportableCount > 0 && (
+              <button
+                type="button"
+                onClick={handleExportIcs}
+                className="w-full px-3 py-2 text-xs font-bold rounded-sm border border-[var(--ink)] bg-[var(--desk-bg)] text-[var(--ink)] cursor-pointer"
+              >
+                Export {exportableCount}{" "}
+                {exportableCount === 1 ? "Deadline" : "Deadlines"} (.ics)
+              </button>
+            )}
             <NotesList {...props} />
           </div>
         )}

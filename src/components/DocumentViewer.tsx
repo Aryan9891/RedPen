@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import type { AnalyzedItem, DocumentData } from "@/lib/types";
 
 interface DocumentViewerProps {
@@ -34,6 +35,22 @@ export function DocumentViewer({
   onSelectItem,
 }: DocumentViewerProps) {
   const verifiedItems = items.filter((item) => item.verified && item.boxes.length > 0);
+
+  useEffect(() => {
+    if (!activeItemId) return;
+    const el = window.document.querySelector(
+      `[data-highlight-id="${activeItemId}"]`
+    );
+    if (el) {
+      const reduced = window.matchMedia(
+        "(prefers-reduced-motion: reduce)"
+      ).matches;
+      el.scrollIntoView({
+        behavior: reduced ? "auto" : "smooth",
+        block: "center",
+      });
+    }
+  }, [activeItemId]);
 
   return (
     <div className="space-y-5">
@@ -99,6 +116,7 @@ export function DocumentViewer({
                       height: `${box.height * 100}%`,
                       backgroundColor: style.bg,
                       borderBottom: `2px solid ${style.border}`,
+                      animationDelay: `${Math.min(idx * 40, 240)}ms`,
                     }}
                     className={`marker-highlight pointer-events-auto absolute rounded-[2px] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ink)] ${
                       isSelected ? "ring-2 ring-[var(--ink)]" : ""

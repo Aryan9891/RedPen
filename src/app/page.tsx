@@ -163,6 +163,7 @@ export default function Home() {
         </section>
 
         <MarginNotes
+          documentTitle={document?.title}
           items={items}
           activeItemId={activeItemId}
           onSelectItem={setActiveItemId}
