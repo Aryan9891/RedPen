@@ -142,6 +142,8 @@ async function scoreCases(
     }
 
     const doc = makeEvalDoc(c.id, c.title, c.text);
+    // Respect 15 RPM Free Tier quota during sequential benchmark runs
+    await new Promise((r) => setTimeout(r, 4500));
     let aiItems;
     try {
       const res = await callGeminiAnalyze(c.text, apiKey, model);

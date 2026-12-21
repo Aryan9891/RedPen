@@ -24,6 +24,7 @@ Users can click any highlight on the page to jump to its plain-language margin n
 - Sample notices go through the exact same Gemini + verification pipeline as uploaded files.
 
 ## Limits & Known Failure Modes
+- **Bordered tables & Devanagari OCR:** On our 5 harder PDF/OCR benchmark cases, Redpen passed the scanned PDF OCR fallback, 4.5° tilted photo, and two-dates-in-one-sentence PDF, but failed on a bordered table image (`hard-03-table`, missing 2 dates and 2 amounts due to grid-line segmentation) and a Hindi Devanagari image (`hard-05-hindi-notice`, OCR misread `₹300` as `2300 SHAR` because `tesseract.js` currently uses English `eng` traineddata). Overall harder-case scores: **57.1% deadline recall / 100.0% precision**, **66.7% amount recall / 85.7% precision** (vs **100% recall & precision** on 15 clean-text notices).
 - **Blurry or low-light photos:** Client-side OCR (`tesseract.js`) accuracy drops on skewed, shadowed, or handwritten notices. Redpen detects low OCR confidence (< 60%) and displays a warning banner.
 - **Multi-page / long notices:** Uploads are capped at 10 MB, 10 PDF pages, and 25,000 characters of extracted text, with IP rate limiting to protect the API quota.
 - **Privacy:** Extracted plain text is sent to Google Gemini for analysis. Files are never stored on a server or database, and users are warned not to upload sensitive personal documents.

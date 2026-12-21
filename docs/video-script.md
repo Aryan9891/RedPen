@@ -39,5 +39,5 @@
 - **Visual:** Show `README.md` architecture diagram, `npm test` (8/8 passing), and `npm run eval` (15-notice benchmark).
 - **Narration:**
   "Under the hood, PDFs and photos are processed locally in the browser with `pdfjs-dist` and `tesseract.js`—including OCR fallback for scanned PDFs. Only extracted text goes to our rate-limited Next.js route calling Gemini, validated with Zod.
-  We tested our verification layer across 15 fictional notices with 16 deadlines and 21 amounts, achieving 100% deterministic verification coverage.
+  We tested the live Gemini + verification pipeline on 15 clean-text notices—scoring 100% recall and precision—and on 5 harder PDF and OCR cases, where we honestly hit real limits on bordered tables (57% deadline recall) and non-English OCR.
   That's Redpen—proof on the page, in under a minute."

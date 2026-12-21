@@ -77,13 +77,19 @@ npm run eval      # 15-notice evaluation benchmark (offline + live if GEMINI_API
 
 ---
 
-## Benchmark Results (15 Fictional Notices)
+## Benchmark Results
 
-Dataset: [`eval/dataset.json`](eval/dataset.json) (15 notices containing **16 deadlines** and **21 monetary/percentage amounts** across `15th January 2027`, `31/01/2027`, `February 10, 2027`, `05-02-2027`, `Rs. 1,500`, `₹42,500`, `1.5%`, etc.).
+Evaluated end-to-end using the exact same prompt, Zod schema, `gemini-3.5-flash-lite` model call, and `verifyAnalysisItems` pipeline used by `/api/analyze` (`npm run eval`):
 
-| Benchmark Mode | Deadlines | Amounts | Notes |
-| --- | --- | --- | --- |
-| **Live Gemini End-to-End** (`gemini-3.5-flash-lite`) | Pending re-run | Pending re-run | Re-running with precision + recall + 5 harder OCR/PDF test cases. |
+| Suite | Deadlines Recall | Deadlines Precision | Amounts Recall | Amounts Precision | Verification Rejections |
+| --- | --- | --- | --- | --- | --- |
+| **15 Fictional Text Notices** ([`eval/dataset.json`](eval/dataset.json)) | **16/16 (100.0%)** | **16/16 (100.0%)** | **21/21 (100.0%)** | **20/20 (100.0%)** | 0/46 |
+| **5 Harder PDF/OCR Cases** ([`eval/hard-cases.json`](eval/hard-cases.json)) | **4/7 (57.1%)** | **4/4 (100.0%)** | **6/9 (66.7%)** | **6/7 (85.7%)** | 1/12 |
+
+### Real Failures Observed (Harder PDF/OCR Cases)
+- **`hard-01-scanned-pdf`** (scanned PDF → OCR fallback), **`hard-02-tilted-photo`** (4.5° rotated photo), and **`hard-04-two-dates-pdf`** (two dates in one sentence): **Passed**.
+- **`hard-03-table`** (bordered fee table PNG): **Failed** — missed `18.01.2027`, `25.01.2027`, `Rs. 28,500`, and `Rs. 14,000` because `tesseract.js` struggled with grid-line table segmentation.
+- **`hard-05-hindi-notice`** (Devanagari notice PNG): **Failed** — missed `15 जनवरी 2027` and `₹300`, and OCR misread `₹300` as `2300 SHAR` because client-side OCR currently loads English (`eng`) traineddata only.
 
 ---
 
