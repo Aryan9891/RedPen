@@ -100,7 +100,7 @@ async function main() {
     await maybeSaveFullAndScrolled(page, "02-university-fee", 1080);
 
     // 3. A clicked highlight with its matching note focused
-    const highlight = page.locator("[data-highlight-id]").last();
+    const highlight = page.locator('[data-highlight-category="deadline"]').first();
     if ((await highlight.count()) > 0) {
       await highlight.click();
       await page.waitForTimeout(500);
@@ -146,7 +146,8 @@ async function main() {
 
     // 8. Upload of a fictional PDF notice, with results
     await page.waitForTimeout(5500);
-    const pdfPath = path.resolve(process.cwd(), "eval/fixtures/04-two-dates.pdf");
+    const pdfPath =
+      "C:/Users/AryanSachin/.gemini/antigravity/brain/a54c929c-6254-4427-81f9-c21958348526/scratch/semester-exam-schedule-notice.pdf";
     await page.locator('input[type="file"]').setInputFiles(pdfPath);
     await waitForAnalysis(page, "PDF Upload");
     await saveShot(page, "08-pdf-upload-desktop.png", false);
