@@ -35,6 +35,7 @@ export interface AnalyzedItem {
   id: string;
   category: ItemCategory;
   explanation: string;
+  explanationHi?: string;
   date: string | null;
   amount: string | null;
   quote: string;

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { buildIcsFromItems, countExportableDeadlines } from "@/lib/ics";
+import { buildDraftReplyLetter } from "@/lib/replyLetter";
 import type { AnalyzedItem, ItemCategory } from "@/lib/types";
 
 interface MarginNotesProps {
@@ -43,7 +44,8 @@ function NotesList({
   onSelectItem,
   hasDocument,
   analysisError,
-}: MarginNotesProps) {
+  lang,
+}: MarginNotesProps & { lang: "en" | "hi" }) {
   if (analysisError) {
     return (
       <div
@@ -130,7 +132,9 @@ function NotesList({
               )}
 
               <p className="text-sm text-[var(--ink)] leading-snug">
-                {item.explanation}
+                {lang === "hi" && item.explanationHi
+                  ? item.explanationHi
+                  : item.explanation}
               </p>
 
               <p className="mt-2 text-xs text-[var(--ink-muted)] border-l-2 border-[var(--rule)] pl-2 line-clamp-2">
@@ -146,7 +150,15 @@ function NotesList({
 
 export function MarginNotes(props: MarginNotesProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [lang, setLang] = useState<"en" | "hi">("en");
+  const [showLetter, setShowLetter] = useState(false);
+  const [copied, setCopied] = useState(false);
   const exportableCount = countExportableDeadlines(props.items);
+  const verifiedCount = props.items.filter((i) => i.verified).length;
+  const letterText = buildDraftReplyLetter(
+    props.documentTitle ?? "Official Notice",
+    props.items
+  );
 
   useEffect(() => {
     if (!props.activeItemId) return;
@@ -196,26 +208,100 @@ export function MarginNotes(props: MarginNotesProps) {
           <h2 className="text-sm font-bold uppercase tracking-wider text-[var(--ink-muted)]">
             Margin Notes
           </h2>
-          {props.items.length > 0 && (
-            <span className="text-xs font-mono text-[var(--ink-muted)]">
-              {props.items.filter((i) => i.verified).length}/{props.items.length}{" "}
-              verified
-            </span>
-          )}
+          <div className="flex items-center gap-2">
+            {props.items.length > 0 && (
+              <div
+                className="inline-flex rounded-sm border border-[var(--rule)] overflow-hidden text-xs"
+                role="group"
+                aria-label="Explanation language"
+              >
+                <button
+                  type="button"
+                  onClick={() => setLang("en")}
+                  className={`px-2 py-0.5 cursor-pointer ${
+                    lang === "en"
+                      ? "bg-[var(--ink)] text-white font-bold"
+                      : "bg-[var(--desk-bg)] text-[var(--ink)]"
+                  }`}
+                >
+                  EN
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLang("hi")}
+                  className={`px-2 py-0.5 cursor-pointer ${
+                    lang === "hi"
+                      ? "bg-[var(--ink)] text-white font-bold"
+                      : "bg-[var(--desk-bg)] text-[var(--ink)]"
+                  }`}
+                >
+                  हिंदी
+                </button>
+              </div>
+            )}
+            {props.items.length > 0 && (
+              <span className="text-xs font-mono text-[var(--ink-muted)]">
+                {verifiedCount}/{props.items.length}
+              </span>
+            )}
+          </div>
         </div>
 
-        {exportableCount > 0 && (
-          <button
-            type="button"
-            onClick={handleExportIcs}
-            className="w-full mb-4 px-3 py-2 text-xs font-bold rounded-sm border border-[var(--ink)] bg-[var(--desk-bg)] text-[var(--ink)] hover:bg-[var(--ink)] hover:text-white transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]"
-          >
-            Export {exportableCount}{" "}
-            {exportableCount === 1 ? "Deadline" : "Deadlines"} (.ics)
-          </button>
+        {(exportableCount > 0 || verifiedCount > 0) && (
+          <div className="flex flex-col gap-2 mb-4">
+            {exportableCount > 0 && (
+              <button
+                type="button"
+                onClick={handleExportIcs}
+                className="w-full px-3 py-2 text-xs font-bold rounded-sm border border-[var(--ink)] bg-[var(--desk-bg)] text-[var(--ink)] hover:bg-[var(--ink)] hover:text-white transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]"
+              >
+                Export {exportableCount}{" "}
+                {exportableCount === 1 ? "Deadline" : "Deadlines"} (.ics)
+              </button>
+            )}
+            {verifiedCount > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowLetter((prev) => !prev);
+                  setCopied(false);
+                }}
+                className="w-full px-3 py-2 text-xs font-bold rounded-sm border border-[var(--rule)] bg-[var(--paper-bg)] text-[var(--ink)] hover:border-[var(--ink)] transition-colors cursor-pointer"
+              >
+                {showLetter ? "Hide Draft Reply Letter" : "Draft Reply Letter"}
+              </button>
+            )}
+          </div>
         )}
 
-        <NotesList {...props} />
+        {showLetter && verifiedCount > 0 && (
+          <div className="mb-4 p-3 rounded-sm border border-[var(--rule)] bg-[var(--desk-bg)] space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-[var(--ink)]">
+                Draft Reply (based on verified items)
+              </span>
+              <button
+                type="button"
+                onClick={async () => {
+                  await navigator.clipboard.writeText(letterText);
+                  setCopied(true);
+                }}
+                className="text-xs font-bold underline text-[var(--ink)] cursor-pointer"
+              >
+                {copied ? "Copied" : "Copy"}
+              </button>
+            </div>
+            <textarea
+              readOnly
+              rows={9}
+              value={letterText}
+              aria-label="Draft reply letter"
+              className="w-full text-xs font-mono p-2 rounded-sm border border-[var(--rule)] bg-[var(--paper-bg)] text-[var(--ink)]"
+            />
+          </div>
+        )}
+
+        <NotesList {...props} lang={lang} />
       </aside>
 
       {/* Mobile bottom sheet (360px+) */}
@@ -246,7 +332,7 @@ export function MarginNotes(props: MarginNotesProps) {
                 {exportableCount === 1 ? "Deadline" : "Deadlines"} (.ics)
               </button>
             )}
-            <NotesList {...props} />
+            <NotesList {...props} lang={lang} />
           </div>
         )}
       </div>

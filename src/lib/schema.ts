@@ -11,6 +11,12 @@ export const NoticeItemSchema = z.object({
     .min(1)
     .max(300)
     .describe("Short, plain-language explanation for a student or citizen."),
+  explanationHi: z
+    .string()
+    .min(1)
+    .max(400)
+    .optional()
+    .describe("Short, plain-language explanation in simple Hindi (Devanagari)."),
   date: z
     .string()
     .nullable()

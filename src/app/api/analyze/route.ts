@@ -15,7 +15,7 @@ Rules:
    - "deadline": due dates, last dates, registration windows, or time limits.
    - "money": fees, late fines, penalties, taxes, or scholarship/grant amounts.
    - "action": required steps to take, offices/portals to visit, or required documents/papers to submit.
-4. Keep "explanation" concise and plain-language (1-2 short sentences).
+4. Keep "explanation" concise and plain-language (1-2 short sentences in English) and "explanationHi" as the same plain-language explanation in simple Hindi (Devanagari).
 5. Set "date" to the date string if a date is in the quote, otherwise null.
 6. Set "amount" to the fee/penalty/percentage string if an amount is in the quote, otherwise null.`;
 

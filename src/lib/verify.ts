@@ -278,6 +278,7 @@ export function verifyAnalysisItems(
       id,
       category: item.category,
       explanation: item.explanation,
+      explanationHi: item.explanationHi,
       date: item.date,
       amount: item.amount,
       quote: item.quote,
