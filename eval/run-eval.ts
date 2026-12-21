@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { createWorker } from "tesseract.js";
 import { callGeminiAnalyze } from "../src/lib/geminiAnalyze.ts";
 import type { DocumentData } from "../src/lib/types.ts";
 import {
@@ -16,43 +17,106 @@ interface EvalNotice {
   expectedAmounts: string[];
 }
 
-function makeEvalDoc(notice: EvalNotice): DocumentData {
+interface HardCaseSpec {
+  id: string;
+  file: string;
+  type: "pdf" | "image";
+  title: string;
+  expectedDeadlines: string[];
+  expectedAmounts: string[];
+}
+
+function makeEvalDoc(id: string, title: string, text: string): DocumentData {
   return {
-    id: notice.id,
-    title: notice.title,
+    id,
+    title,
     sourceType: "sample",
-    fullText: notice.text,
+    fullText: text,
     pages: [
       {
         pageNumber: 1,
         width: 800,
         height: 1000,
         imageUrl: "",
-        text: notice.text,
+        text,
         words: [],
       },
     ],
   };
 }
 
-async function main() {
-  const datasetPath = path.resolve(process.cwd(), "eval/dataset.json");
-  const dataset = JSON.parse(
-    fs.readFileSync(datasetPath, "utf8")
-  ) as EvalNotice[];
-
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey || apiKey === "your_gemini_api_key_here") {
-    console.error("GEMINI_API_KEY is required to run the evaluation benchmark.");
-    process.exit(1);
+function extractEmbeddedJpegFromPdf(pdfBuffer: Buffer): Buffer | null {
+  const soi = pdfBuffer.indexOf(Buffer.from([0xff, 0xd8, 0xff]));
+  const eoi = pdfBuffer.lastIndexOf(Buffer.from([0xff, 0xd9]));
+  if (soi !== -1 && eoi > soi) {
+    return pdfBuffer.subarray(soi, eoi + 2);
   }
-
-  await runLiveGeminiBenchmark(dataset, apiKey);
+  return null;
 }
 
-async function runLiveGeminiBenchmark(dataset: EvalNotice[], apiKey: string) {
-  const model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
-  console.log(`\n=== Live Gemini Benchmark (${model}, ${dataset.length} Notices) ===`);
+async function extractTextRealPipeline(
+  spec: HardCaseSpec
+): Promise<{ text: string; mode: string }> {
+  const absPath = path.resolve(process.cwd(), spec.file);
+  const fileBuffer = fs.readFileSync(absPath);
+
+  if (spec.type === "pdf") {
+    const pdfjsLib = await import("pdfjs-dist/legacy/build/pdf.mjs");
+    const pdf = await pdfjsLib.getDocument({
+      data: new Uint8Array(fileBuffer),
+    }).promise;
+    const pageTexts: string[] = [];
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const page = await pdf.getPage(i);
+      const tc = await page.getTextContent();
+      const raw = tc.items
+        .map((it) => ("str" in it && typeof it.str === "string" ? it.str : ""))
+        .join(" ")
+        .trim();
+      pageTexts.push(raw);
+    }
+    const combined = pageTexts.join("\n").trim();
+    if (combined.length >= 15) {
+      return { text: combined, mode: "pdfjs-text" };
+    }
+
+    // Scanned PDF fallback -> OCR embedded raster image
+    const jpg = extractEmbeddedJpegFromPdf(fileBuffer);
+    if (!jpg) {
+      return { text: "", mode: "pdf-ocr-no-image" };
+    }
+    const worker = await createWorker("eng");
+    try {
+      const res = await worker.recognize(jpg);
+      return { text: res.data.text.trim(), mode: "pdf-ocr-fallback" };
+    } finally {
+      await worker.terminate();
+    }
+  }
+
+  const worker = await createWorker("eng");
+  try {
+    const res = await worker.recognize(fileBuffer);
+    return { text: res.data.text.trim(), mode: "tesseract-ocr" };
+  } finally {
+    await worker.terminate();
+  }
+}
+
+async function scoreCases(
+  label: string,
+  cases: Array<{
+    id: string;
+    title: string;
+    text: string;
+    expectedDeadlines: string[];
+    expectedAmounts: string[];
+    mode?: string;
+  }>,
+  apiKey: string,
+  model: string
+) {
+  console.log(`\n=== ${label} (${model}, ${cases.length} Cases) ===`);
 
   let expectedDeadlinesTotal = 0;
   let recalledDeadlines = 0;
@@ -69,17 +133,24 @@ async function runLiveGeminiBenchmark(dataset: EvalNotice[], apiKey: string) {
 
   const failures: string[] = [];
 
-  for (const notice of dataset) {
-    const doc = makeEvalDoc(notice);
+  for (const c of cases) {
+    if (!c.text || c.text.trim().length < 10) {
+      failures.push(`${c.id} (${c.mode ?? "text"}): extracted text too short ("${c.text}")`);
+      expectedDeadlinesTotal += c.expectedDeadlines.length;
+      expectedAmountsTotal += c.expectedAmounts.length;
+      continue;
+    }
+
+    const doc = makeEvalDoc(c.id, c.title, c.text);
     let aiItems;
     try {
-      const res = await callGeminiAnalyze(notice.text, apiKey, model);
+      const res = await callGeminiAnalyze(c.text, apiKey, model);
       aiItems = res.items;
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      failures.push(`${notice.id}: API error (${msg})`);
-      expectedDeadlinesTotal += notice.expectedDeadlines.length;
-      expectedAmountsTotal += notice.expectedAmounts.length;
+      failures.push(`${c.id}: API error (${msg})`);
+      expectedDeadlinesTotal += c.expectedDeadlines.length;
+      expectedAmountsTotal += c.expectedAmounts.length;
       continue;
     }
 
@@ -94,43 +165,47 @@ async function runLiveGeminiBenchmark(dataset: EvalNotice[], apiKey: string) {
       .filter((v) => v.verified && v.amount)
       .map((v) => v.amount as string);
 
-    // Recall: how many expected deadlines were returned in v.date
-    for (const expDate of notice.expectedDeadlines) {
+    for (const expDate of c.expectedDeadlines) {
       expectedDeadlinesTotal++;
       if (verifiedDates.some((vd) => datesMatchInQuote(expDate, vd))) {
         recalledDeadlines++;
       } else {
-        failures.push(`${notice.id}: missed deadline "${expDate}"`);
+        failures.push(
+          `${c.id}${c.mode ? ` [${c.mode}]` : ""}: missed deadline "${expDate}"`
+        );
       }
     }
 
-    // Precision: how many returned v.date values match an expected deadline
     for (const predDate of verifiedDates) {
       predictedDeadlinesTotal++;
-      if (notice.expectedDeadlines.some((ed) => datesMatchInQuote(ed, predDate))) {
+      if (c.expectedDeadlines.some((ed) => datesMatchInQuote(ed, predDate))) {
         preciseDeadlines++;
       } else {
-        failures.push(`${notice.id}: extra/wrong deadline "${predDate}"`);
+        failures.push(
+          `${c.id}${c.mode ? ` [${c.mode}]` : ""}: extra/wrong deadline "${predDate}"`
+        );
       }
     }
 
-    // Recall: how many expected amounts were returned in v.amount
-    for (const expAmt of notice.expectedAmounts) {
+    for (const expAmt of c.expectedAmounts) {
       expectedAmountsTotal++;
       if (verifiedAmounts.some((va) => amountsMatchInQuote(expAmt, va))) {
         recalledAmounts++;
       } else {
-        failures.push(`${notice.id}: missed amount "${expAmt}"`);
+        failures.push(
+          `${c.id}${c.mode ? ` [${c.mode}]` : ""}: missed amount "${expAmt}"`
+        );
       }
     }
 
-    // Precision: how many returned v.amount values match an expected amount
     for (const predAmt of verifiedAmounts) {
       predictedAmountsTotal++;
-      if (notice.expectedAmounts.some((ea) => amountsMatchInQuote(ea, predAmt))) {
+      if (c.expectedAmounts.some((ea) => amountsMatchInQuote(ea, predAmt))) {
         preciseAmounts++;
       } else {
-        failures.push(`${notice.id}: extra/wrong amount "${predAmt}"`);
+        failures.push(
+          `${c.id}${c.mode ? ` [${c.mode}]` : ""}: extra/wrong amount "${predAmt}"`
+        );
       }
     }
   }
@@ -157,6 +232,42 @@ async function runLiveGeminiBenchmark(dataset: EvalNotice[], apiKey: string) {
     console.log("Failures / Extra items:");
     for (const f of failures) console.log(`  - ${f}`);
   }
+}
+
+async function main() {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey || apiKey === "your_gemini_api_key_here") {
+    console.error("GEMINI_API_KEY is required to run the evaluation benchmark.");
+    process.exit(1);
+  }
+  const model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+
+  const datasetPath = path.resolve(process.cwd(), "eval/dataset.json");
+  const dataset = JSON.parse(
+    fs.readFileSync(datasetPath, "utf8")
+  ) as EvalNotice[];
+
+  await scoreCases("15 Fictional Text Notices", dataset, apiKey, model);
+
+  const hardPath = path.resolve(process.cwd(), "eval/hard-cases.json");
+  const hardSpecs = JSON.parse(
+    fs.readFileSync(hardPath, "utf8")
+  ) as HardCaseSpec[];
+
+  const hardCases = [];
+  for (const spec of hardSpecs) {
+    const extracted = await extractTextRealPipeline(spec);
+    hardCases.push({
+      id: spec.id,
+      title: spec.title,
+      text: extracted.text,
+      expectedDeadlines: spec.expectedDeadlines,
+      expectedAmounts: spec.expectedAmounts,
+      mode: extracted.mode,
+    });
+  }
+
+  await scoreCases("5 Harder PDF/OCR Pipeline Cases", hardCases, apiKey, model);
 }
 
 main().catch((err) => {

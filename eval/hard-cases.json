@@ -1,0 +1,42 @@
+[
+  {
+    "id": "hard-01-scanned-pdf",
+    "file": "eval/fixtures/01-scanned.pdf",
+    "type": "pdf",
+    "title": "Scanned Library Clearance PDF (OCR fallback)",
+    "expectedDeadlines": ["12/02/2027"],
+    "expectedAmounts": ["Rs. 650"]
+  },
+  {
+    "id": "hard-02-tilted-photo",
+    "file": "eval/fixtures/02-tilted-photo.png",
+    "type": "image",
+    "title": "Tilted Municipal Water Tax Photo",
+    "expectedDeadlines": ["18.02.2027"],
+    "expectedAmounts": ["Rs. 2,400", "Rs. 300"]
+  },
+  {
+    "id": "hard-03-table",
+    "file": "eval/fixtures/03-table.png",
+    "type": "image",
+    "title": "Fee Schedule Table Image",
+    "expectedDeadlines": ["18.01.2027", "25.01.2027"],
+    "expectedAmounts": ["Rs. 28,500", "Rs. 14,000"]
+  },
+  {
+    "id": "hard-04-two-dates-pdf",
+    "file": "eval/fixtures/04-two-dates.pdf",
+    "type": "pdf",
+    "title": "Two Dates in One Sentence PDF",
+    "expectedDeadlines": ["10th February 2027", "20th February 2027"],
+    "expectedAmounts": ["Rs. 3,200", "Rs. 4,000"]
+  },
+  {
+    "id": "hard-05-hindi-notice",
+    "file": "eval/fixtures/05-hindi-notice.png",
+    "type": "image",
+    "title": "Hindi Notice Image (Devanagari)",
+    "expectedDeadlines": ["15 जनवरी 2027"],
+    "expectedAmounts": ["₹1,500", "₹300"]
+  }
+]
