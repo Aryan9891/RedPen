@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { buildSampleDocument } from "@/lib/samples";
+import { extractImageFile } from "@/lib/extractImage";
+import { extractPdfFile } from "@/lib/extractPdf";
 import type {
   AnalyzedItem,
   DocumentData,
@@ -36,7 +38,7 @@ export default function Home() {
     }
   }
 
-  function handleSelectFile(file: File) {
+  async function handleSelectFile(file: File) {
     if (file.size > MAX_FILE_BYTES) {
       setStatus({
         state: "error",
@@ -46,11 +48,42 @@ export default function Home() {
       return;
     }
 
-    setStatus({
-      state: "error",
-      message:
-        "PDF & photo extraction will be enabled in Step 3. Try one of the 3 sample notices for now.",
-    });
+    const isPdf =
+      file.type === "application/pdf" ||
+      file.name.toLowerCase().endsWith(".pdf");
+    const isImage =
+      file.type.startsWith("image/") ||
+      /\.(png|jpe?g|webp)$/i.test(file.name);
+
+    if (!isPdf && !isImage) {
+      setStatus({
+        state: "error",
+        message: "Please upload a PDF or a PNG/JPG/WebP photo.",
+      });
+      return;
+    }
+
+    setStatus({ state: "loading", step: "Reading document..." });
+
+    try {
+      const onProgress = (step: string) =>
+        setStatus({ state: "loading", step });
+
+      const doc = isPdf
+        ? await extractPdfFile(file, onProgress)
+        : await extractImageFile(file, onProgress);
+
+      setDocument(doc);
+      setItems([]);
+      setActiveItemId(null);
+      setStatus({ state: "ready" });
+    } catch (err) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Could not read this file. Please try another notice.";
+      setStatus({ state: "error", message });
+    }
   }
 
   function handleReset() {
