@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { buildSampleDocument } from "@/lib/samples";
+import { getSavedSampleItems } from "@/lib/sampleFallback";
 import { extractImageFile } from "@/lib/extractImage";
 import { extractPdfFile } from "@/lib/extractPdf";
 import { verifyAnalysisItems } from "@/lib/verify";
@@ -17,6 +18,7 @@ import { MarginNotes } from "@/components/MarginNotes";
 import { EmptyState, ErrorState, LoadingState } from "@/components/StatusStates";
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
+const ANALYZE_TIMEOUT_MS = 25000;
 
 export default function Home() {
   const [document, setDocument] = useState<DocumentData | null>(null);
@@ -24,22 +26,28 @@ export default function Home() {
   const [activeItemId, setActiveItemId] = useState<string | null>(null);
   const [status, setStatus] = useState<WorkspaceStatus>({ state: "empty" });
   const [analysisError, setAnalysisError] = useState<string | null>(null);
+  const [isSavedFallback, setIsSavedFallback] = useState(false);
 
   async function analyzeDocument(doc: DocumentData) {
     setDocument(doc);
     setItems([]);
     setActiveItemId(null);
     setAnalysisError(null);
+    setIsSavedFallback(false);
     setStatus({
       state: "loading",
       step: "Finding deadlines, fees, and actions with Gemini...",
     });
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), ANALYZE_TIMEOUT_MS);
 
     try {
       const res = await fetch("/api/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: doc.fullText }),
+        signal: controller.signal,
       });
 
       const payload = (await res.json()) as {
@@ -48,6 +56,15 @@ export default function Home() {
       };
 
       if (!res.ok || !Array.isArray(payload.items)) {
+        if (doc.sourceType === "sample") {
+          const saved = getSavedSampleItems(doc.id);
+          if (saved) {
+            setItems(verifyAnalysisItems(saved, doc));
+            setIsSavedFallback(true);
+            setStatus({ state: "ready" });
+            return;
+          }
+        }
         setAnalysisError(
           payload.error ?? "Analysis failed. Please try again."
         );
@@ -59,16 +76,28 @@ export default function Home() {
       setItems(verified);
       setStatus({ state: "ready" });
     } catch {
+      if (doc.sourceType === "sample") {
+        const saved = getSavedSampleItems(doc.id);
+        if (saved) {
+          setItems(verifyAnalysisItems(saved, doc));
+          setIsSavedFallback(true);
+          setStatus({ state: "ready" });
+          return;
+        }
+      }
       setAnalysisError(
         "Could not reach the analysis service. Check your connection and try again."
       );
       setStatus({ state: "ready" });
+    } finally {
+      clearTimeout(timer);
     }
   }
 
   async function handleSelectSample(sampleId: string) {
     setStatus({ state: "loading", step: "Putting sample notice on the desk..." });
     setAnalysisError(null);
+    setIsSavedFallback(false);
     try {
       const doc = buildSampleDocument(sampleId);
       await analyzeDocument(doc);
@@ -107,6 +136,7 @@ export default function Home() {
 
     setStatus({ state: "loading", step: "Reading document..." });
     setAnalysisError(null);
+    setIsSavedFallback(false);
 
     try {
       const onProgress = (step: string) =>
@@ -131,6 +161,7 @@ export default function Home() {
     setItems([]);
     setActiveItemId(null);
     setAnalysisError(null);
+    setIsSavedFallback(false);
     setStatus({ state: "empty" });
   }
 
@@ -169,6 +200,8 @@ export default function Home() {
           onSelectItem={setActiveItemId}
           hasDocument={status.state === "ready" && document !== null}
           analysisError={analysisError}
+          isSavedFallback={isSavedFallback}
+          onRetry={document ? () => analyzeDocument(document) : undefined}
         />
       </main>
     </div>

@@ -12,6 +12,8 @@ interface MarginNotesProps {
   onSelectItem: (id: string) => void;
   hasDocument: boolean;
   analysisError?: string | null;
+  isSavedFallback?: boolean;
+  onRetry?: () => void;
 }
 
 const CATEGORY_META: Record<
@@ -44,15 +46,27 @@ function NotesList({
   onSelectItem,
   hasDocument,
   analysisError,
+  onRetry,
   lang,
 }: MarginNotesProps & { lang: "en" | "hi" }) {
   if (analysisError) {
     return (
       <div
         role="alert"
-        className="p-3 rounded-sm border border-[var(--deadline-border)] bg-[var(--deadline-bg)] text-sm text-[var(--ink)]"
+        className="p-3 rounded-sm border border-[var(--deadline-border)] bg-[var(--deadline-bg)] text-sm text-[var(--ink)] space-y-2.5"
       >
-        <strong>Analysis error:</strong> {analysisError}
+        <p>
+          <strong>Analysis error:</strong> {analysisError}
+        </p>
+        {onRetry && (
+          <button
+            type="button"
+            onClick={onRetry}
+            className="px-3 py-1.5 text-xs font-bold rounded-sm bg-[var(--ink)] text-white hover:bg-[#2a3036] cursor-pointer"
+          >
+            Retry
+          </button>
+        )}
       </div>
     );
   }
@@ -252,6 +266,14 @@ export function MarginNotes(props: MarginNotesProps) {
 
         {(exportableCount > 0 || verifiedCount > 0) && (
           <div className="flex flex-col gap-2 mb-4">
+            {props.isSavedFallback && (
+              <div
+                role="status"
+                className="px-3 py-2 text-xs font-medium rounded-sm border border-[var(--money-border)] bg-[var(--money-bg)] text-[var(--ink)]"
+              >
+                Saved example. Live AI is unavailable right now.
+              </div>
+            )}
             {exportableCount > 0 && (
               <button
                 type="button"
@@ -325,6 +347,14 @@ export function MarginNotes(props: MarginNotesProps) {
 
         {mobileOpen && (
           <div className="px-4 pb-5 pt-2 max-h-[58vh] overflow-y-auto border-t border-[var(--rule)] space-y-3">
+            {props.isSavedFallback && (
+              <div
+                role="status"
+                className="px-3 py-2 text-xs font-medium rounded-sm border border-[var(--money-border)] bg-[var(--money-bg)] text-[var(--ink)]"
+              >
+                Saved example. Live AI is unavailable right now.
+              </div>
+            )}
             {exportableCount > 0 && (
               <button
                 type="button"
