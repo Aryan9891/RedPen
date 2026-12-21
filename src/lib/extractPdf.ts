@@ -100,15 +100,18 @@ export async function extractPdfFile(
       const itemY = tx[5] - fontHeight * 0.85;
       const totalItemWidth = Math.max(1, item.width * viewport.scale);
 
+      ctx.font = `${fontHeight}px Arial, Helvetica, sans-serif`;
+      const totalMeasuredWidth = Math.max(0.01, ctx.measureText(str).width);
+
       const tokens = str.split(/(\s+)/);
-      const totalChars = Math.max(1, str.length);
       let offsetChars = 0;
 
       for (const token of tokens) {
         if (!token) continue;
-        const tokenRatio = token.length / totalChars;
-        const tokenWidth = totalItemWidth * tokenRatio;
-        const tokenX = itemX + totalItemWidth * (offsetChars / totalChars);
+        const prefixMeasured = ctx.measureText(str.slice(0, offsetChars)).width;
+        const tokenMeasured = ctx.measureText(token).width;
+        const tokenWidth = totalItemWidth * (tokenMeasured / totalMeasuredWidth);
+        const tokenX = itemX + totalItemWidth * (prefixMeasured / totalMeasuredWidth);
 
         if (token.trim().length > 0) {
           if (
