@@ -1,79 +1,99 @@
+"use client";
+
+import { useState } from "react";
+import { buildSampleDocument } from "@/lib/samples";
+import type {
+  AnalyzedItem,
+  DocumentData,
+  WorkspaceStatus,
+} from "@/lib/types";
+import { UploadBar } from "@/components/UploadBar";
+import { DocumentViewer } from "@/components/DocumentViewer";
+import { MarginNotes } from "@/components/MarginNotes";
+import { EmptyState, ErrorState, LoadingState } from "@/components/StatusStates";
+
+const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
+
 export default function Home() {
+  const [document, setDocument] = useState<DocumentData | null>(null);
+  const [items, setItems] = useState<AnalyzedItem[]>([]);
+  const [activeItemId, setActiveItemId] = useState<string | null>(null);
+  const [status, setStatus] = useState<WorkspaceStatus>({ state: "empty" });
+
+  function handleSelectSample(sampleId: string) {
+    setStatus({ state: "loading", step: "Putting sample notice on the desk..." });
+    try {
+      const doc = buildSampleDocument(sampleId);
+      setDocument(doc);
+      setItems([]);
+      setActiveItemId(null);
+      setStatus({ state: "ready" });
+    } catch {
+      setStatus({
+        state: "error",
+        message: "Failed to render the sample notice.",
+      });
+    }
+  }
+
+  function handleSelectFile(file: File) {
+    if (file.size > MAX_FILE_BYTES) {
+      setStatus({
+        state: "error",
+        message:
+          "File is larger than 10 MB. Please upload a smaller PDF or photo.",
+      });
+      return;
+    }
+
+    setStatus({
+      state: "error",
+      message:
+        "PDF & photo extraction will be enabled in Step 3. Try one of the 3 sample notices for now.",
+    });
+  }
+
+  function handleReset() {
+    setDocument(null);
+    setItems([]);
+    setActiveItemId(null);
+    setStatus({ state: "empty" });
+  }
+
   return (
-    <div className="min-h-screen flex flex-col">
-      {/* Top workspace bar */}
-      <header className="border-b border-[var(--rule)] bg-[var(--paper-bg)]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <span
-              aria-hidden="true"
-              className="inline-block w-2.5 h-6 rounded-xs bg-[var(--deadline-border)]"
-            />
-            <span className="text-xl font-bold tracking-tight text-[var(--ink)]">
-              Redpen
-            </span>
-            <span className="text-xs text-[var(--ink-muted)] hidden sm:inline">
-              Mark deadlines, fees, and actions on the notice itself
-            </span>
-          </div>
+    <div className="min-h-screen flex flex-col pb-16 lg:pb-6">
+      <UploadBar
+        activeSampleId={document?.sourceType === "sample" ? document.id : null}
+        isBusy={status.state === "loading"}
+        onSelectFile={handleSelectFile}
+        onSelectSample={handleSelectSample}
+      />
 
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded border border-[var(--rule)] bg-[var(--desk-bg)]">
-              <span className="w-2.5 h-2.5 rounded-xs bg-[var(--deadline-border)]" />
-              Deadline
-            </span>
-            <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded border border-[var(--rule)] bg-[var(--desk-bg)]">
-              <span className="w-2.5 h-2.5 rounded-xs bg-[var(--money-border)]" />
-              Fee / Penalty
-            </span>
-            <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded border border-[var(--rule)] bg-[var(--desk-bg)]">
-              <span className="w-2.5 h-2.5 rounded-xs bg-[var(--action-border)]" />
-              Action / Papers
-            </span>
-          </div>
-        </div>
-
-        {/* Responsible AI & privacy notice */}
-        <div className="border-t border-[var(--rule)] bg-[var(--desk-bg)]">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-1.5 text-xs text-[var(--ink-muted)]">
-            Privacy: Extracted text is sent to Google Gemini to locate items. Files are never stored. Do not upload sensitive personal documents.
-          </div>
-        </div>
-      </header>
-
-      {/* Main desk: document left, margin notes right (mobile: stacked / bottom sheet in next step) */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <section
-          aria-label="Document surface"
-          className="lg:col-span-8 bg-[var(--paper-bg)] border border-[var(--rule)] shadow-xs rounded-sm min-h-[520px] p-6 sm:p-10 flex flex-col justify-center items-center text-center"
-        >
-          <div className="max-w-md space-y-3">
-            <h1 className="text-xl font-bold text-[var(--ink)]">
-              Put a notice on the desk
-            </h1>
-            <p className="text-sm text-[var(--ink-muted)] leading-relaxed">
-              Upload a PDF or photo of an official notice, or pick one of the
-              three sample notices. Redpen will mark verified deadlines,
-              amounts, and required actions directly on the page.
-            </p>
-            <p className="text-xs font-mono text-[var(--ink-muted)] pt-2">
-              Workspace ready — sample notices &amp; upload controls coming in Step 2.
-            </p>
-          </div>
+        <section aria-label="Document surface" className="lg:col-span-8">
+          {status.state === "empty" && (
+            <EmptyState onSelectSample={handleSelectSample} />
+          )}
+          {status.state === "loading" && <LoadingState step={status.step} />}
+          {status.state === "error" && (
+            <ErrorState message={status.message} onReset={handleReset} />
+          )}
+          {status.state === "ready" && document && (
+            <DocumentViewer
+              document={document}
+              items={items}
+              activeItemId={activeItemId}
+              onSelectItem={setActiveItemId}
+            />
+          )}
         </section>
 
-        <aside
-          aria-label="Margin notes"
-          className="lg:col-span-4 bg-[var(--paper-bg)] border border-[var(--rule)] rounded-sm p-5"
-        >
-          <h2 className="text-sm font-bold uppercase tracking-wider text-[var(--ink-muted)] mb-2">
-            Margin Notes
-          </h2>
-          <p className="text-sm text-[var(--ink-muted)]">
-            Verified deadlines, fees, and required papers will appear here in
-            plain language, linked to their exact quote on the document.
-          </p>
-        </aside>
+        <MarginNotes
+          items={items}
+          activeItemId={activeItemId}
+          onSelectItem={setActiveItemId}
+          hasDocument={status.state === "ready" && document !== null}
+        />
       </main>
     </div>
   );
