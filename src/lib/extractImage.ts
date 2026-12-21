@@ -13,7 +13,7 @@ export async function extractImageFromDataUrl(
   height: number
 ): Promise<PageData> {
   const { createWorker } = await import("tesseract.js");
-  const worker = await createWorker("eng");
+  const worker = await createWorker(["eng", "hin"]);
 
   try {
     const result = await worker.recognize(imageUrl, {}, { blocks: true });

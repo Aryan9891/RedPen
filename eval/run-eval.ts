@@ -85,7 +85,7 @@ async function extractTextRealPipeline(
     if (!jpg) {
       return { text: "", mode: "pdf-ocr-no-image" };
     }
-    const worker = await createWorker("eng");
+    const worker = await createWorker(["eng", "hin"]);
     try {
       const res = await worker.recognize(jpg);
       return { text: res.data.text.trim(), mode: "pdf-ocr-fallback" };
