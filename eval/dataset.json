@@ -1,0 +1,107 @@
+[
+  {
+    "id": "notice-01",
+    "title": "Northfield University Tuition & Late Fee",
+    "text": "All undergraduate students are notified that tuition fees of ₹42,500 for Spring 2027 must be paid on or before 15th January 2027. Payments after 15th January 2027 attract a late fee of Rs. 1,500 until 25th January 2027.",
+    "expectedDeadlines": ["15th January 2027", "25th January 2027"],
+    "expectedAmounts": ["₹42,500", "Rs. 1,500"]
+  },
+  {
+    "id": "notice-02",
+    "title": "Metro Municipal Property Tax",
+    "text": "Clear the total property tax due of ₹6,800 on or before 31/01/2027. Failure to pay by 31/01/2027 will result in a penalty of Rs. 1,200 plus 1.5% monthly interest.",
+    "expectedDeadlines": ["31/01/2027"],
+    "expectedAmounts": ["₹6,800", "Rs. 1,200", "1.5%"]
+  },
+  {
+    "id": "notice-03",
+    "title": "State Merit Scholarship Renewal",
+    "text": "Eligible scholars receiving the annual grant of ₹18,000 must complete their renewal application by February 10, 2027. Submit attested marksheet and income certificate.",
+    "expectedDeadlines": ["February 10, 2027"],
+    "expectedAmounts": ["₹18,000"]
+  },
+  {
+    "id": "notice-04",
+    "title": "Hostel Mess & Room Allotment",
+    "text": "Hostel residents must deposit the semester mess advance of ₹24,000 and refundable security of ₹5,000 on or before 05-02-2027 at the Warden Office.",
+    "expectedDeadlines": ["05-02-2027"],
+    "expectedAmounts": ["₹24,000", "₹5,000"]
+  },
+  {
+    "id": "notice-05",
+    "title": "Traffic E-Challan Compounding",
+    "text": "Notice under Section 183 MV Act: Settle the compounding fine of Rs. 2,000 online before 12th March 2027, failing which the matter will be referred to Lok Adalat.",
+    "expectedDeadlines": ["12th March 2027"],
+    "expectedAmounts": ["Rs. 2,000"]
+  },
+  {
+    "id": "notice-06",
+    "title": "Central Library Overdue Recall",
+    "text": "Return overdue reference books and clear the accumulated fine of Rs. 450 by 28 Feb 2027 to avoid suspension of borrowing privileges.",
+    "expectedDeadlines": ["28 Feb 2027"],
+    "expectedAmounts": ["Rs. 450"]
+  },
+  {
+    "id": "notice-07",
+    "title": "City Power Disconnection Warning",
+    "text": "Electricity bill arrears of ₹3,420 remain unpaid. Pay by 19/01/2027 to prevent disconnection; reconnection charges of ₹250 will otherwise apply.",
+    "expectedDeadlines": ["19/01/2027"],
+    "expectedAmounts": ["₹3,420", "₹250"]
+  },
+  {
+    "id": "notice-08",
+    "title": "Passport Police Verification",
+    "text": "Appear at Sector 7 Police Station for document verification on 08/02/2027 between 10:00 AM and 1:00 PM with original Aadhaar card and address proof.",
+    "expectedDeadlines": ["08/02/2027"],
+    "expectedAmounts": []
+  },
+  {
+    "id": "notice-09",
+    "title": "Summer Internship Joining Letter",
+    "text": "Selected interns will receive a monthly stipend of ₹15,000 and must email signed acceptance forms by March 1, 2027.",
+    "expectedDeadlines": ["March 1, 2027"],
+    "expectedAmounts": ["₹15,000"]
+  },
+  {
+    "id": "notice-10",
+    "title": "Exam Re-evaluation Window",
+    "text": "Applications for answer-script re-evaluation with a fee of Rs. 750 per paper must be submitted by 22nd January 2027.",
+    "expectedDeadlines": ["22nd January 2027"],
+    "expectedAmounts": ["Rs. 750"]
+  },
+  {
+    "id": "notice-11",
+    "title": "Housing Society Maintenance Arrears",
+    "text": "Members with pending maintenance dues of ₹4,800 must clear the balance by 10/02/2027 or face 18% annual interest.",
+    "expectedDeadlines": ["10/02/2027"],
+    "expectedAmounts": ["₹4,800", "18%"]
+  },
+  {
+    "id": "notice-12",
+    "title": "Tax Assessment Demand Notice",
+    "text": "Rectify the defective return and pay the balance tax demand of ₹1,250 on or before 15th February 2027 via the e-filing portal.",
+    "expectedDeadlines": ["15th February 2027"],
+    "expectedAmounts": ["₹1,250"]
+  },
+  {
+    "id": "notice-13",
+    "title": "Annual Convocation Registration",
+    "text": "Graduating students wishing to attend convocation must pay the gown & registration fee of ₹1,500 by 30/03/2027.",
+    "expectedDeadlines": ["30/03/2027"],
+    "expectedAmounts": ["₹1,500"]
+  },
+  {
+    "id": "notice-14",
+    "title": "Water Bill Surcharge Waiver",
+    "text": "Pay your principal water dues of ₹2,150 on or before 31st January 2027 to avail a 100% waiver on late surcharge.",
+    "expectedDeadlines": ["31st January 2027"],
+    "expectedAmounts": ["₹2,150", "100%"]
+  },
+  {
+    "id": "notice-15",
+    "title": "Student Gymkhana Renewal",
+    "text": "Renew your annual sports complex pass by paying Rs. 900 at the Gymkhana desk before 14 Feb 2027.",
+    "expectedDeadlines": ["14 Feb 2027"],
+    "expectedAmounts": ["Rs. 900"]
+  }
+]
