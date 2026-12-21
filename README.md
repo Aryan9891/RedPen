@@ -83,13 +83,15 @@ Evaluated end-to-end using the exact same prompt, Zod schema, `gemini-3.5-flash-
 
 | Suite | Deadlines Recall | Deadlines Precision | Amounts Recall | Amounts Precision | Verification Rejections |
 | --- | --- | --- | --- | --- | --- |
-| **15 Fictional Text Notices** ([`eval/dataset.json`](eval/dataset.json)) | **16/16 (100.0%)** | **16/16 (100.0%)** | **21/21 (100.0%)** | **20/20 (100.0%)** | 0/46 |
-| **5 Harder PDF/OCR Cases** ([`eval/hard-cases.json`](eval/hard-cases.json)) | **4/7 (57.1%)** | **4/4 (100.0%)** | **6/9 (66.7%)** | **6/7 (85.7%)** | 1/12 |
+| **15 Fictional Text Notices** ([`eval/dataset.json`](eval/dataset.json)) | **16/16 (100.0%)** | **16/16 (100.0%)** | **21/21 (100.0%)** | **19/19 (100.0%)** | 1/46 |
+| **5 Harder PDF/OCR Cases** ([`eval/hard-cases.json`](eval/hard-cases.json)) | **4/7 (57.1%)** | **4/4 (100.0%)** | **5/9 (55.6%)** | **5/5 (100.0%)** | 3/12 |
 
 ### Real Failures Observed (Harder PDF/OCR Cases)
 - **`hard-01-scanned-pdf`** (scanned PDF → OCR fallback), **`hard-02-tilted-photo`** (4.5° rotated photo), and **`hard-04-two-dates-pdf`** (two dates in one sentence): **Passed**.
 - **`hard-03-table`** (bordered fee table PNG): **Failed** — missed `18.01.2027`, `25.01.2027`, `Rs. 28,500`, and `Rs. 14,000` because `tesseract.js` struggled with grid-line table segmentation.
-- **`hard-05-hindi-notice`** (Devanagari notice PNG): **Failed** — missed `15 जनवरी 2027` and `₹300`, and OCR misread `₹300` as `2300 SHAR` because client-side OCR currently loads English (`eng`) traineddata only.
+- **`hard-05-hindi-notice`** (Devanagari notice PNG with `eng+hin` OCR): **Failed** — missed `15 जनवरी 2027`, `₹1,500`, and `₹300` due to mixed-script OCR errors on synthetic Devanagari + `₹` text; verification rejected ungrounded outputs so precision remained **100.0%**.
+
+Unit tests (`npm test`): **10/10 passed** across `src/__tests__/verify.test.ts` (9 tests) and `src/__tests__/ics.test.ts` (1 test).
 
 ---
 

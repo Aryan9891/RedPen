@@ -36,8 +36,8 @@
   "Once verified, you can export all verified deadlines as an `.ics` calendar file in one click, switch margin notes to **Hindi** for family members, or generate a ready-to-edit **Draft Reply Letter** grounded only in verified facts."
 
 ### [2:35 – 3:00] Architecture, Benchmark & Wrap-up
-- **Visual:** Show `README.md` architecture diagram, `npm test` (8/8 passing), and `npm run eval` (15-notice benchmark).
+- **Visual:** Show `README.md` architecture diagram, `npm test` (10/10 passing), and `npm run eval` (15-notice + 5-hard-case benchmark).
 - **Narration:**
   "Under the hood, PDFs and photos are processed locally in the browser with `pdfjs-dist` and `tesseract.js`—including OCR fallback for scanned PDFs. Only extracted text goes to our rate-limited Next.js route calling Gemini, validated with Zod.
-  We tested the live Gemini + verification pipeline on 15 clean-text notices—scoring 100% recall and precision—and on 5 harder PDF and OCR cases, where we honestly hit real limits on bordered tables (57% deadline recall) and non-English OCR.
+  We tested the live Gemini + verification pipeline on 15 clean-text notices—scoring 100% recall and precision—and on 5 harder PDF and OCR cases, where we hit real OCR limits on bordered tables and Hindi script (57% deadline recall, 56% amount recall), while keeping 100% precision by flagging ungrounded items instead of guessing.
   That's Redpen—proof on the page, in under a minute."
