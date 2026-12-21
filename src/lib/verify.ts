@@ -282,7 +282,13 @@ export function verifyAnalysisItems(
     }
 
     const dateOk =
-      !item.date || datesMatchInQuote(item.date, item.quote);
+      item.category === "deadline"
+        ? Boolean(
+            item.date &&
+              item.date.trim().length > 0 &&
+              datesMatchInQuote(item.date, item.quote)
+          )
+        : !item.date || datesMatchInQuote(item.date, item.quote);
     const amountOk =
       !item.amount || amountsMatchInQuote(item.amount, item.quote);
 

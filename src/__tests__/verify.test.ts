@@ -151,4 +151,23 @@ describe("verifyAnalysisItems", () => {
     expect(results[2].verified).toBe(false);
     expect(results[2].boxes).toEqual([]);
   });
+
+  it("rejects deadline items that have no date", () => {
+    const doc = makeDoc("Submit your registration form soon.");
+    const results = verifyAnalysisItems(
+      [
+        {
+          category: "deadline",
+          explanation: "Submit registration form.",
+          date: null,
+          amount: null,
+          quote: "Submit your registration form soon.",
+        },
+      ],
+      doc
+    );
+
+    expect(results[0].verified).toBe(false);
+    expect(results[0].verificationNote).toBe("Couldn't verify, check yourself");
+  });
 });
