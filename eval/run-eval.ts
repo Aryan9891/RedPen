@@ -1,8 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { GoogleGenAI } from "@google/genai";
-import { z } from "zod";
-import { AiAnalysisResponseSchema } from "../src/lib/schema.ts";
+import { callGeminiAnalyze } from "../src/lib/geminiAnalyze.ts";
 import type { DocumentData } from "../src/lib/types.ts";
 import {
   amountsMatchInQuote,
@@ -105,104 +103,109 @@ function runVerificationOfflineBenchmark(dataset: EvalNotice[]) {
 
 async function runLiveGeminiBenchmark(dataset: EvalNotice[], apiKey: string) {
   const model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
-  console.log(`\n=== Live Gemini Benchmark (${model}, 15 Notices) ===`);
-  const ai = new GoogleGenAI({ apiKey });
+  console.log(`\n=== Live Gemini Benchmark (${model}, ${dataset.length} Notices) ===`);
 
-  let totalDeadlines = 0;
-  let matchedDeadlines = 0;
-  let totalAmounts = 0;
-  let matchedAmounts = 0;
+  let expectedDeadlinesTotal = 0;
+  let recalledDeadlines = 0;
+  let predictedDeadlinesTotal = 0;
+  let preciseDeadlines = 0;
+
+  let expectedAmountsTotal = 0;
+  let recalledAmounts = 0;
+  let predictedAmountsTotal = 0;
+  let preciseAmounts = 0;
+
+  let totalReturnedItems = 0;
+  let unverifiedItems = 0;
+
   const failures: string[] = [];
 
   for (const notice of dataset) {
     const doc = makeEvalDoc(notice);
-    let responseText: string | undefined;
-    for (let attempt = 0; attempt < 3; attempt++) {
-      try {
-        const response = await ai.models.generateContent({
-          model,
-          contents: [
-            {
-              role: "user",
-              parts: [
-                {
-                  text: `Extract deadlines, fees/amounts, and required actions as strict JSON with exact verbatim quotes.\n\nNOTICE TEXT:\n"""\n${notice.text}\n"""`,
-                },
-              ],
-            },
-          ],
-          config: {
-            responseMimeType: "application/json",
-            responseJsonSchema: z.toJSONSchema(AiAnalysisResponseSchema),
-          },
-        });
-        responseText = response.text;
-        break;
-      } catch (err) {
-        const status =
-          typeof err === "object" && err !== null && "status" in err
-            ? Number((err as { status: unknown }).status)
-            : 0;
-        if (status === 503 && attempt < 2) {
-          await new Promise((r) => setTimeout(r, 2000 * (attempt + 1)));
-          continue;
-        }
-        failures.push(`${notice.id}: API error (${status || "unknown"})`);
-        break;
+    let aiItems;
+    try {
+      const res = await callGeminiAnalyze(notice.text, apiKey, model);
+      aiItems = res.items;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      failures.push(`${notice.id}: API error (${msg})`);
+      expectedDeadlinesTotal += notice.expectedDeadlines.length;
+      expectedAmountsTotal += notice.expectedAmounts.length;
+      continue;
+    }
+
+    const verified = verifyAnalysisItems(aiItems, doc);
+    totalReturnedItems += verified.length;
+    unverifiedItems += verified.filter((v) => !v.verified).length;
+
+    const verifiedDates = verified
+      .filter((v) => v.verified && v.date)
+      .map((v) => v.date as string);
+    const verifiedAmounts = verified
+      .filter((v) => v.verified && v.amount)
+      .map((v) => v.amount as string);
+
+    // Recall: how many expected deadlines were returned in v.date
+    for (const expDate of notice.expectedDeadlines) {
+      expectedDeadlinesTotal++;
+      if (verifiedDates.some((vd) => datesMatchInQuote(expDate, vd))) {
+        recalledDeadlines++;
+      } else {
+        failures.push(`${notice.id}: missed deadline "${expDate}"`);
       }
     }
 
-    if (!responseText) {
-      totalDeadlines += notice.expectedDeadlines.length;
-      totalAmounts += notice.expectedAmounts.length;
-      continue;
+    // Precision: how many returned v.date values match an expected deadline
+    for (const predDate of verifiedDates) {
+      predictedDeadlinesTotal++;
+      if (notice.expectedDeadlines.some((ed) => datesMatchInQuote(ed, predDate))) {
+        preciseDeadlines++;
+      } else {
+        failures.push(`${notice.id}: extra/wrong deadline "${predDate}"`);
+      }
     }
 
-    const parsed = AiAnalysisResponseSchema.safeParse(
-      JSON.parse(responseText)
-    );
-    if (!parsed.success) {
-      failures.push(`${notice.id}: Gemini returned invalid schema`);
-      totalDeadlines += notice.expectedDeadlines.length;
-      totalAmounts += notice.expectedAmounts.length;
-      continue;
+    // Recall: how many expected amounts were returned in v.amount
+    for (const expAmt of notice.expectedAmounts) {
+      expectedAmountsTotal++;
+      if (verifiedAmounts.some((va) => amountsMatchInQuote(expAmt, va))) {
+        recalledAmounts++;
+      } else {
+        failures.push(`${notice.id}: missed amount "${expAmt}"`);
+      }
     }
 
-    const verified = verifyAnalysisItems(parsed.data.items, doc);
-
-    for (const d of notice.expectedDeadlines) {
-      totalDeadlines++;
-      const ok = verified.some(
-        (v) => v.verified && v.date && datesMatchInQuote(d, v.quote)
-      );
-      if (ok) matchedDeadlines++;
-      else failures.push(`${notice.id}: missed deadline "${d}"`);
-    }
-
-    for (const a of notice.expectedAmounts) {
-      totalAmounts++;
-      const ok = verified.some(
-        (v) => v.verified && v.amount && amountsMatchInQuote(a, v.quote)
-      );
-      if (ok) matchedAmounts++;
-      else failures.push(`${notice.id}: missed amount "${a}"`);
+    // Precision: how many returned v.amount values match an expected amount
+    for (const predAmt of verifiedAmounts) {
+      predictedAmountsTotal++;
+      if (notice.expectedAmounts.some((ea) => amountsMatchInQuote(ea, predAmt))) {
+        preciseAmounts++;
+      } else {
+        failures.push(`${notice.id}: extra/wrong amount "${predAmt}"`);
+      }
     }
   }
 
+  const pct = (n: number, d: number) =>
+    d === 0 ? "N/A" : `${((n / d) * 100).toFixed(1)}%`;
+
   console.log(
-    `Deadlines accuracy: ${matchedDeadlines}/${totalDeadlines} (${(
-      (matchedDeadlines / totalDeadlines) *
-      100
-    ).toFixed(1)}%)`
+    `Deadlines Recall:    ${recalledDeadlines}/${expectedDeadlinesTotal} (${pct(recalledDeadlines, expectedDeadlinesTotal)})`
   );
   console.log(
-    `Amounts accuracy:   ${matchedAmounts}/${totalAmounts} (${(
-      (matchedAmounts / totalAmounts) *
-      100
-    ).toFixed(1)}%)`
+    `Deadlines Precision: ${preciseDeadlines}/${predictedDeadlinesTotal} (${pct(preciseDeadlines, predictedDeadlinesTotal)})`
+  );
+  console.log(
+    `Amounts Recall:      ${recalledAmounts}/${expectedAmountsTotal} (${pct(recalledAmounts, expectedAmountsTotal)})`
+  );
+  console.log(
+    `Amounts Precision:   ${preciseAmounts}/${predictedAmountsTotal} (${pct(preciseAmounts, predictedAmountsTotal)})`
+  );
+  console.log(
+    `Verification rejections: ${unverifiedItems}/${totalReturnedItems} items flagged unverified`
   );
   if (failures.length > 0) {
-    console.log("Failures:");
+    console.log("Failures / Extra items:");
     for (const f of failures) console.log(`  - ${f}`);
   }
 }
