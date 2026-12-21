@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { buildIcsFromItems, countExportableDeadlines } from "@/lib/ics";
 import { buildDraftReplyLetter } from "@/lib/replyLetter";
+import { SAVED_FALLBACK_DATE } from "@/lib/sampleFallback";
 import type { AnalyzedItem, ItemCategory } from "@/lib/types";
 
 interface MarginNotesProps {
@@ -271,7 +272,7 @@ export function MarginNotes(props: MarginNotesProps) {
                 role="status"
                 className="px-3 py-2 text-xs font-medium rounded-sm border border-[var(--money-border)] bg-[var(--money-bg)] text-[var(--ink)]"
               >
-                Saved example. Live AI is unavailable right now.
+                Saved AI result from {SAVED_FALLBACK_DATE}. Live AI is unavailable right now.
               </div>
             )}
             {exportableCount > 0 && (
@@ -352,7 +353,7 @@ export function MarginNotes(props: MarginNotesProps) {
                 role="status"
                 className="px-3 py-2 text-xs font-medium rounded-sm border border-[var(--money-border)] bg-[var(--money-bg)] text-[var(--ink)]"
               >
-                Saved example. Live AI is unavailable right now.
+                Saved AI result from {SAVED_FALLBACK_DATE}. Live AI is unavailable right now.
               </div>
             )}
             {exportableCount > 0 && (
