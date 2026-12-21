@@ -116,26 +116,50 @@ async function runLiveGeminiBenchmark(dataset: EvalNotice[], apiKey: string) {
 
   for (const notice of dataset) {
     const doc = makeEvalDoc(notice);
-    const response = await ai.models.generateContent({
-      model,
-      contents: [
-        {
-          role: "user",
-          parts: [
+    let responseText: string | undefined;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents: [
             {
-              text: `Extract deadlines, fees/amounts, and required actions as strict JSON with exact verbatim quotes.\n\nNOTICE TEXT:\n"""\n${notice.text}\n"""`,
+              role: "user",
+              parts: [
+                {
+                  text: `Extract deadlines, fees/amounts, and required actions as strict JSON with exact verbatim quotes.\n\nNOTICE TEXT:\n"""\n${notice.text}\n"""`,
+                },
+              ],
             },
           ],
-        },
-      ],
-      config: {
-        responseMimeType: "application/json",
-        responseJsonSchema: z.toJSONSchema(AiAnalysisResponseSchema),
-      },
-    });
+          config: {
+            responseMimeType: "application/json",
+            responseJsonSchema: z.toJSONSchema(AiAnalysisResponseSchema),
+          },
+        });
+        responseText = response.text;
+        break;
+      } catch (err) {
+        const status =
+          typeof err === "object" && err !== null && "status" in err
+            ? Number((err as { status: unknown }).status)
+            : 0;
+        if (status === 503 && attempt < 2) {
+          await new Promise((r) => setTimeout(r, 2000 * (attempt + 1)));
+          continue;
+        }
+        failures.push(`${notice.id}: API error (${status || "unknown"})`);
+        break;
+      }
+    }
+
+    if (!responseText) {
+      totalDeadlines += notice.expectedDeadlines.length;
+      totalAmounts += notice.expectedAmounts.length;
+      continue;
+    }
 
     const parsed = AiAnalysisResponseSchema.safeParse(
-      JSON.parse(response.text ?? "{}")
+      JSON.parse(responseText)
     );
     if (!parsed.success) {
       failures.push(`${notice.id}: Gemini returned invalid schema`);

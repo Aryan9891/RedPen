@@ -73,23 +73,47 @@ export async function POST(req: NextRequest) {
 
   try {
     const ai = new GoogleGenAI({ apiKey });
-    const response = await ai.models.generateContent({
-      model,
-      contents: [
-        {
-          role: "user",
-          parts: [
+    let response: Awaited<ReturnType<typeof ai.models.generateContent>> | null =
+      null;
+    let lastError: unknown = null;
+
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        response = await ai.models.generateContent({
+          model,
+          contents: [
             {
-              text: `${SYSTEM_PROMPT}\n\nNOTICE TEXT:\n"""\n${parsedReq.data.text}\n"""`,
+              role: "user",
+              parts: [
+                {
+                  text: `${SYSTEM_PROMPT}\n\nNOTICE TEXT:\n"""\n${parsedReq.data.text}\n"""`,
+                },
+              ],
             },
           ],
-        },
-      ],
-      config: {
-        responseMimeType: "application/json",
-        responseJsonSchema: z.toJSONSchema(AiAnalysisResponseSchema),
-      },
-    });
+          config: {
+            responseMimeType: "application/json",
+            responseJsonSchema: z.toJSONSchema(AiAnalysisResponseSchema),
+          },
+        });
+        break;
+      } catch (err) {
+        lastError = err;
+        const status =
+          typeof err === "object" && err !== null && "status" in err
+            ? Number((err as { status: unknown }).status)
+            : 0;
+        if (status === 503 && attempt < 2) {
+          await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+          continue;
+        }
+        throw err;
+      }
+    }
+
+    if (!response) {
+      throw lastError ?? new Error("Gemini request failed.");
+    }
 
     if (!response.text) {
       return NextResponse.json(

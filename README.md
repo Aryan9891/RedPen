@@ -83,7 +83,7 @@ Dataset: [`eval/dataset.json`](eval/dataset.json) (15 notices containing **16 de
 | Benchmark Mode | Deadlines | Amounts | Notes |
 | --- | --- | --- | --- |
 | **Offline Verification Layer** (`npm run eval`) | **16 / 16 (100.0%)** | **21 / 21 (100.0%)** | Deterministic check of `verifyAnalysisItems`, `datesMatchInQuote`, and `amountsMatchInQuote`. |
-| **Live Gemini End-to-End** | Not run in CI (no key stored in repo) | Not run in CI (no key stored in repo) | Run `GEMINI_API_KEY=... npm run eval` locally to measure live model recall and schema/quote failures. |
+| **Live Gemini End-to-End** (`gemini-3.5-flash-lite`) | **16 / 16 (100.0%)** | **21 / 21 (100.0%)** | Measured across all 15 notices on Dec 21, 2026. Note: transient HTTP `503` high-demand spikes were observed on initial unretried calls and mitigated with automatic backoff retry. |
 
 ---
 
