@@ -45,8 +45,12 @@ async function waitForAnalysis(page, label) {
     const alert = document.querySelector('[role="alert"]');
     return alert ? alert.textContent?.trim() : null;
   });
-  if (errText) {
-    console.warn(`[${label}] Alert shown on page: ${errText}`);
+  const hasSavedBanner = await page.evaluate(() =>
+    document.body.innerText.includes("Saved AI result")
+  );
+  console.log(`[${label}] Saved AI result banner present: ${hasSavedBanner}`);
+  if (hasSavedBanner) {
+    throw new Error(`[${label}] Unexpected "Saved AI result" banner!`);
   }
 }
 
@@ -85,7 +89,17 @@ async function main() {
       deviceScaleFactor: 1,
     });
     const page = await desktopCtx.newPage();
-    page.on("pageerror", (e) => console.error("[Desktop pageerror]", e.message));
+    const consoleErrors = [];
+    page.on("pageerror", (e) => {
+      console.error("[Desktop pageerror]", e.message);
+      consoleErrors.push(e.message);
+    });
+    page.on("console", (msg) => {
+      if (msg.type() === "error") {
+        console.error("[Desktop console.error]", msg.text());
+        consoleErrors.push(msg.text());
+      }
+    });
 
     await page.goto(LIVE_URL, { waitUntil: "networkidle" });
     await waitForReady(page);
@@ -93,11 +107,28 @@ async function main() {
     // 1. Home screen before upload
     await saveShot(page, "01-home-desktop.png", false);
 
-    // 2. University Fee sample with highlights and margin notes
-    await page.getByRole("button", { name: "University Fee Notice", exact: true }).click();
+    // 2. University Fee sample with highlights, What to do first, and ticked checklist
+    await page
+      .getByRole("navigation", { name: "Document source" })
+      .getByRole("button", { name: "University Fee Notice", exact: true })
+      .click();
     await waitForAnalysis(page, "University Fee");
+    const firstCheck = page
+      .locator('[aria-label="Required actions and papers checklist"] input[type="checkbox"]')
+      .first();
+    if ((await firstCheck.count()) > 0) {
+      await firstCheck.check();
+      await page.waitForTimeout(200);
+    }
     await saveShot(page, "02-university-fee-desktop.png", false);
     await maybeSaveFullAndScrolled(page, "02-university-fee", 1080);
+
+    // 11. Print summary view (verified items only)
+    await page.emulateMedia({ media: "print" });
+    await page.waitForTimeout(300);
+    await saveShot(page, "11-print-summary.png", true);
+    await page.emulateMedia({ media: "screen" });
+    await page.waitForTimeout(200);
 
     // 3. A clicked highlight with its matching note focused
     const highlight = page.locator('[data-highlight-category="deadline"]').first();
@@ -132,14 +163,20 @@ async function main() {
 
     // 6. Municipal Tax sample (space out API call)
     await page.waitForTimeout(5500);
-    await page.getByRole("button", { name: "Municipal Tax Notice", exact: true }).click();
+    await page
+      .getByRole("navigation", { name: "Document source" })
+      .getByRole("button", { name: "Municipal Tax Notice", exact: true })
+      .click();
     await waitForAnalysis(page, "Municipal Tax");
     await saveShot(page, "06-municipal-tax-desktop.png", false);
     await maybeSaveFullAndScrolled(page, "06-municipal-tax", 1080);
 
     // 7. Scholarship sample (space out API call)
     await page.waitForTimeout(5500);
-    await page.getByRole("button", { name: "Scholarship Renewal", exact: true }).click();
+    await page
+      .getByRole("navigation", { name: "Document source" })
+      .getByRole("button", { name: "Scholarship Renewal", exact: true })
+      .click();
     await waitForAnalysis(page, "Scholarship");
     await saveShot(page, "07-scholarship-desktop.png", false);
     await maybeSaveFullAndScrolled(page, "07-scholarship", 1080);
@@ -161,13 +198,25 @@ async function main() {
       deviceScaleFactor: 3,
     });
     const mPage = await mobileCtx.newPage();
-    mPage.on("pageerror", (e) => console.error("[Mobile pageerror]", e.message));
+    mPage.on("pageerror", (e) => {
+      console.error("[Mobile pageerror]", e.message);
+      consoleErrors.push(e.message);
+    });
+    mPage.on("console", (msg) => {
+      if (msg.type() === "error") {
+        console.error("[Mobile console.error]", msg.text());
+        consoleErrors.push(msg.text());
+      }
+    });
 
     await mPage.goto(LIVE_URL, { waitUntil: "networkidle" });
     await waitForReady(mPage);
 
     await mPage.waitForTimeout(5500);
-    await mPage.getByRole("button", { name: "University Fee Notice", exact: true }).click();
+    await mPage
+      .getByRole("navigation", { name: "Document source" })
+      .getByRole("button", { name: "University Fee Notice", exact: true })
+      .click();
     await waitForAnalysis(mPage, "Mobile University Fee");
 
     // 9. Mobile: sample with highlights
@@ -196,6 +245,10 @@ async function main() {
     }
 
     await mobileCtx.close();
+    console.log(`Total console/page errors: ${consoleErrors.length}`);
+    if (consoleErrors.length > 0) {
+      throw new Error(`Console/page errors detected: ${consoleErrors.join("; ")}`);
+    }
   } finally {
     await browser.close();
   }
