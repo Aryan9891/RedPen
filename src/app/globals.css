@@ -60,3 +60,18 @@ body {
     animation: none;
   }
 }
+
+@media print {
+  @page {
+    margin: 14mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .marker-highlight {
+    animation: none !important;
+  }
+}

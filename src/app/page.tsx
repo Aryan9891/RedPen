@@ -15,6 +15,7 @@ import type {
 import { UploadBar } from "@/components/UploadBar";
 import { DocumentViewer } from "@/components/DocumentViewer";
 import { MarginNotes } from "@/components/MarginNotes";
+import { PrintSummary } from "@/components/PrintSummary";
 import { EmptyState, ErrorState, LoadingState } from "@/components/StatusStates";
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
@@ -27,6 +28,7 @@ export default function Home() {
   const [status, setStatus] = useState<WorkspaceStatus>({ state: "empty" });
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [isSavedFallback, setIsSavedFallback] = useState(false);
+  const [analysisDate, setAnalysisDate] = useState<Date | null>(null);
 
   async function analyzeDocument(doc: DocumentData) {
     setDocument(doc);
@@ -34,6 +36,7 @@ export default function Home() {
     setActiveItemId(null);
     setAnalysisError(null);
     setIsSavedFallback(false);
+    setAnalysisDate(new Date());
     setStatus({
       state: "loading",
       step: "Finding deadlines, fees, and actions with Gemini...",
@@ -174,8 +177,11 @@ export default function Home() {
         onSelectSample={handleSelectSample}
       />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <section aria-label="Document surface" className="lg:col-span-8">
+      <main className="print:hidden flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <section
+          aria-label="Document surface"
+          className="lg:col-span-7 xl:col-span-8"
+        >
           {status.state === "empty" && (
             <EmptyState onSelectSample={handleSelectSample} />
           )}
@@ -194,6 +200,7 @@ export default function Home() {
         </section>
 
         <MarginNotes
+          key={document?.id ?? "empty"}
           documentTitle={document?.title}
           items={items}
           activeItemId={activeItemId}
@@ -201,9 +208,14 @@ export default function Home() {
           hasDocument={status.state === "ready" && document !== null}
           analysisError={analysisError}
           isSavedFallback={isSavedFallback}
+          today={analysisDate}
           onRetry={document ? () => analyzeDocument(document) : undefined}
         />
       </main>
+
+      {status.state === "ready" && document && (
+        <PrintSummary document={document} items={items} today={analysisDate} />
+      )}
     </div>
   );
 }
