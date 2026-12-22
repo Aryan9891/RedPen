@@ -113,6 +113,12 @@ export default function Home() {
   }
 
   async function handleSelectFile(file: File) {
+    setDocument(null);
+    setItems([]);
+    setActiveItemId(null);
+    setAnalysisError(null);
+    setIsSavedFallback(false);
+
     if (file.size > MAX_FILE_BYTES) {
       setStatus({
         state: "error",
@@ -138,8 +144,6 @@ export default function Home() {
     }
 
     setStatus({ state: "loading", step: "Reading document..." });
-    setAnalysisError(null);
-    setIsSavedFallback(false);
 
     try {
       const onProgress = (step: string) =>
