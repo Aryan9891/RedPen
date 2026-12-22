@@ -29,7 +29,7 @@ export function PrintSummary({ document, items, today }: PrintSummaryProps) {
       <header className="border-b-2 border-black pb-3 flex items-baseline justify-between gap-4">
         <div>
           <p className="text-xs font-mono uppercase tracking-wider">
-            Redpen — Verified Notice Summary
+            Redpen — AI-written notes, verified items only
           </p>
           <h1 className="text-xl font-bold mt-0.5">{document.title}</h1>
         </div>
